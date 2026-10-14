@@ -7,6 +7,7 @@ public sealed class FirstPersonController : MonoBehaviour
     [SerializeField] private float moveSpeed = 3f;
     [SerializeField] private float mouseSensitivity = 0.1f;
     [SerializeField] private float gravity = -20f;
+    [SerializeField] private float eyeHeight = 1.6f;
 
     private CharacterController characterController;
     private Transform playerTransform;
@@ -22,21 +23,21 @@ public sealed class FirstPersonController : MonoBehaviour
         GameObject player = new GameObject("Player");
         playerTransform = player.transform;
         playerTransform.SetPositionAndRotation(
-            cameraPosition,
+            cameraPosition - Vector3.up * eyeHeight,
             Quaternion.Euler(0f, cameraRotation.eulerAngles.y, 0f));
 
-        transform.SetParent(playerTransform, true);
-        transform.localPosition = Vector3.zero;
-        transform.localRotation = Quaternion.identity;
+        yaw = cameraRotation.eulerAngles.y;
+        pitch = Mathf.DeltaAngle(0f, cameraRotation.eulerAngles.x);
+        transform.SetParent(playerTransform, false);
+        transform.localPosition = Vector3.up * eyeHeight;
+        transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
 
         characterController = player.AddComponent<CharacterController>();
         characterController.height = 1.8f;
         characterController.radius = 0.3f;
-        characterController.center = Vector3.down * (cameraPosition.y - characterController.height * 0.5f);
+        characterController.center = Vector3.up * (characterController.height * 0.5f);
         characterController.stepOffset = 0.3f;
 
-        yaw = cameraRotation.eulerAngles.y;
-        pitch = Mathf.DeltaAngle(0f, cameraRotation.eulerAngles.x);
         LockCursor();
     }
 
