@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: f0426d6a2ca988db0b6801eff23ff544
+guid: 27e31cb0ec3172de1a95a5f5ed9280b3
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
@@ -36,7 +36,7 @@ ModelImporter:
     lODScreenPercentages: []
     globalScale: 1
     meshCompression: 0
-    addColliders: 1
+    addColliders: 0
     useSRGBMaterialColor: 1
     sortHierarchyByName: 1
     preBakeConvexCollisionMesh: 0

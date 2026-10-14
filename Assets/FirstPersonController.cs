@@ -7,6 +7,7 @@ public sealed class FirstPersonController : MonoBehaviour
     [SerializeField] private float moveSpeed = 3f;
     [SerializeField] private float mouseSensitivity = 0.1f;
     [SerializeField] private float gravity = -20f;
+    [SerializeField] private float jumpForce = 5.5f;
     [SerializeField] private float eyeHeight = 1.6f;
 
     private CharacterController characterController;
@@ -88,9 +89,17 @@ public sealed class FirstPersonController : MonoBehaviour
             direction.Normalize();
         }
 
-        if (characterController.isGrounded && verticalVelocity < 0f)
+        if (characterController.isGrounded)
         {
-            verticalVelocity = -2f;
+            if (verticalVelocity < 0f)
+            {
+                verticalVelocity = -2f;
+            }
+
+            if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
+            {
+                verticalVelocity = jumpForce;
+            }
         }
 
         verticalVelocity += gravity * Time.deltaTime;
