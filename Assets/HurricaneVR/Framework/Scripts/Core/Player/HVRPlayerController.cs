@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using HurricaneVR.Framework.Components;
@@ -117,9 +117,10 @@ namespace HurricaneVR.Framework.Core.Player
 
 
         [Header("Debugging")]
-        public bool MouseTurning;
+        public bool MouseTurning = true;
 
         public float MouseSensitivityX = 1f;
+        public float MouseSensitivityY = 1f;
 
 
         public Rigidbody RigidBody { get; private set; }
@@ -431,16 +432,29 @@ namespace HurricaneVR.Framework.Core.Player
         {
             if (MouseTurning)
             {
-                if (Inputs.IsMouseDown)
+#if ENABLE_INPUT_SYSTEM
+                if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+                {
+                    Cursor.lockState = CursorLockMode.None;
+                    Cursor.visible = true;
+                }
+                else if (Mouse.current != null && (Mouse.current.leftButton.wasPressedThisFrame || Mouse.current.rightButton.wasPressedThisFrame))
+                {
+                    Cursor.lockState = CursorLockMode.Locked;
+                    Cursor.visible = false;
+                }
+#endif
+                if (Inputs.IsMouseDown || Cursor.lockState == CursorLockMode.Locked)
                 {
                     var offset = Quaternion.Euler(new Vector3(0, Inputs.MouseAxis.x * MouseSensitivityX, 0));
                     transform.rotation *= offset;
 
-                    Cursor.lockState = CursorLockMode.Locked;
-                }
-                else
-                {
-                    Cursor.lockState = CursorLockMode.None;
+                    if (Camera != null)
+                    {
+                        float currentPitch = Mathf.DeltaAngle(0f, Camera.localEulerAngles.x);
+                        float newPitch = Mathf.Clamp(currentPitch - Inputs.MouseAxis.y * MouseSensitivityY * 0.1f, -85f, 85f);
+                        Camera.localEulerAngles = new Vector3(newPitch, Camera.localEulerAngles.y, Camera.localEulerAngles.z);
+                    }
                 }
             }
         }

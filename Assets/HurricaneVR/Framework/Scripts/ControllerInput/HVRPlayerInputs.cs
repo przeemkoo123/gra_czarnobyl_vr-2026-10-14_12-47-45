@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using HurricaneVR.Framework.Shared;
 using UnityEngine;
 
@@ -69,7 +69,7 @@ namespace HurricaneVR.Framework.ControllerInput
 
 
         [Header("Debugging")]
-        public bool UseWASD;
+        public bool UseWASD = true;
 
         public bool IsMouseDown;
         public Vector2 MouseAxis;
@@ -323,33 +323,36 @@ namespace HurricaneVR.Framework.ControllerInput
 
         protected virtual Vector2 GetMovementAxis()
         {
-            if (UseWASD)
-            {
-                var wasd = CheckWASD();
-                if (wasd.sqrMagnitude > 0f)
-                    return wasd;
-            }
+            Vector2 wasd = UseWASD ? CheckWASD() : Vector2.zero;
+            Vector2 vrAxis = Vector2.zero;
 
             if (SwapMovementAxis)
             {
                 if (RightController.ControllerType == HVRControllerType.Vive)
                 {
                     if (RightController.TrackpadButtonState.Active)
-                        return RightController.TrackpadAxis;
-                    return Vector2.zero;
+                        vrAxis = RightController.TrackpadAxis;
                 }
-
-                return RightController.JoystickAxis;
+                else
+                {
+                    vrAxis = RightController.JoystickAxis;
+                }
             }
-
-            if (LeftController.ControllerType == HVRControllerType.Vive)
+            else
             {
-                if (LeftController.TrackpadButtonState.Active)
-                    return LeftController.TrackpadAxis;
-                return Vector2.zero;
+                if (LeftController.ControllerType == HVRControllerType.Vive)
+                {
+                    if (LeftController.TrackpadButtonState.Active)
+                        vrAxis = LeftController.TrackpadAxis;
+                }
+                else
+                {
+                    vrAxis = LeftController.JoystickAxis;
+                }
             }
 
-            return LeftController.JoystickAxis;
+            Vector2 total = wasd + vrAxis;
+            return Vector2.ClampMagnitude(total, 1f);
         }
 
         private Vector2 CheckWASD()
@@ -358,23 +361,26 @@ namespace HurricaneVR.Framework.ControllerInput
             var y = 0f;
 
 #if ENABLE_LEGACY_INPUT_MANAGER
-            if (Input.GetKey(KeyCode.W))
+            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow))
                 y += 1f;
-            if (Input.GetKey(KeyCode.S))
+            if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow))
                 y -= 1f;
-            if (Input.GetKey(KeyCode.A))
+            if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow))
                 x += -1f;
-            if (Input.GetKey(KeyCode.D))
+            if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow))
                 x += 1f;
 #elif ENABLE_INPUT_SYSTEM
-            if (Keyboard.current[Key.W].isPressed)
-                y += 1f;
-            if (Keyboard.current[Key.S].isPressed)
-                y -= 1f;
-            if (Keyboard.current[Key.A].isPressed)
-                x += -1f;
-            if (Keyboard.current[Key.D].isPressed)
-                x += 1f;
+            if (Keyboard.current != null)
+            {
+                if (Keyboard.current[Key.W].isPressed || Keyboard.current[Key.UpArrow].isPressed)
+                    y += 1f;
+                if (Keyboard.current[Key.S].isPressed || Keyboard.current[Key.DownArrow].isPressed)
+                    y -= 1f;
+                if (Keyboard.current[Key.A].isPressed || Keyboard.current[Key.LeftArrow].isPressed)
+                    x += -1f;
+                if (Keyboard.current[Key.D].isPressed || Keyboard.current[Key.RightArrow].isPressed)
+                    x += 1f;
+            }
 #endif
 
             return new Vector2(x, y);
@@ -474,13 +480,13 @@ namespace HurricaneVR.Framework.ControllerInput
             mouseDown = false;
 
 #if ENABLE_LEGACY_INPUT_MANAGER
-            if (Input.GetMouseButton(1))
+            if (Input.GetMouseButton(1) || Cursor.lockState == CursorLockMode.Locked)
             {
                 mouseDown = true;
                 return new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
             }
 #elif ENABLE_INPUT_SYSTEM
-            if (Mouse.current.rightButton.isPressed)
+            if (Mouse.current != null && (Mouse.current.rightButton.isPressed || Cursor.lockState == CursorLockMode.Locked))
             {
                 mouseDown = true;
                 return Mouse.current.delta.ReadValue();
