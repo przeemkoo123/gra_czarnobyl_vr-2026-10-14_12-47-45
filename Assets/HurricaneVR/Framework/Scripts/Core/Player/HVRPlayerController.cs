@@ -197,6 +197,7 @@ namespace HurricaneVR.Framework.Core.Player
             _cameraStartingPosition = Camera.localPosition;
 
             Inputs = GetComponent<HVRPlayerInputs>();
+            MouseTurning = true;
 
             if (!ScreenFader)
             {
@@ -282,6 +283,11 @@ namespace HurricaneVR.Framework.Core.Player
             UpdateHeight();
             CheckCrouching();
             CameraRig.PlayerControllerYOffset = _crouchOffset;
+
+            if (CanRotate())
+            {
+                HandlMouseRotation();
+            }
         }
 
         private void CheckCameraCorrection()
@@ -423,36 +429,73 @@ namespace HurricaneVR.Framework.Core.Player
                 HandleSnapRotation();
             }
 
-            HandlMouseRotation();
-
             _previousTurnAxis = GetTurnAxis().x;
         }
 
         protected virtual void HandlMouseRotation()
         {
-            if (MouseTurning)
-            {
+            if (!MouseTurning) return;
+
 #if ENABLE_INPUT_SYSTEM
-                if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+            else if (Mouse.current != null && (Mouse.current.leftButton.wasPressedThisFrame || Mouse.current.rightButton.wasPressedThisFrame))
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
+#endif
+            try
+            {
+                if (Input.GetKeyDown(KeyCode.Escape))
                 {
                     Cursor.lockState = CursorLockMode.None;
                     Cursor.visible = true;
                 }
-                else if (Mouse.current != null && (Mouse.current.leftButton.wasPressedThisFrame || Mouse.current.rightButton.wasPressedThisFrame))
+                else if (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))
                 {
                     Cursor.lockState = CursorLockMode.Locked;
                     Cursor.visible = false;
                 }
+            }
+            catch { }
+
+            Vector2 mouseDelta = Vector2.zero;
+#if ENABLE_INPUT_SYSTEM
+            if (Mouse.current != null)
+            {
+                mouseDelta = Mouse.current.delta.ReadValue();
+            }
 #endif
-                if (Inputs.IsMouseDown || Cursor.lockState == CursorLockMode.Locked)
+            if (mouseDelta.sqrMagnitude < 0.0001f)
+            {
+                try
                 {
-                    var offset = Quaternion.Euler(new Vector3(0, Inputs.MouseAxis.x * MouseSensitivityX, 0));
+                    mouseDelta = new Vector2(Input.GetAxis("Mouse X") * 10f, Input.GetAxis("Mouse Y") * 10f);
+                }
+                catch { }
+            }
+
+            bool rightMouseHeld = false;
+#if ENABLE_INPUT_SYSTEM
+            if (Mouse.current != null && Mouse.current.rightButton.isPressed) rightMouseHeld = true;
+#endif
+            try { if (Input.GetMouseButton(1)) rightMouseHeld = true; } catch { }
+
+            if (Cursor.lockState == CursorLockMode.Locked || rightMouseHeld)
+            {
+                if (mouseDelta.sqrMagnitude > 0.0001f)
+                {
+                    var offset = Quaternion.Euler(new Vector3(0, mouseDelta.x * MouseSensitivityX * 0.15f, 0));
                     transform.rotation *= offset;
 
                     if (Camera != null)
                     {
                         float currentPitch = Mathf.DeltaAngle(0f, Camera.localEulerAngles.x);
-                        float newPitch = Mathf.Clamp(currentPitch - Inputs.MouseAxis.y * MouseSensitivityY * 0.1f, -85f, 85f);
+                        float newPitch = Mathf.Clamp(currentPitch - mouseDelta.y * MouseSensitivityY * 0.15f, -85f, 85f);
                         Camera.localEulerAngles = new Vector3(newPitch, Camera.localEulerAngles.y, Camera.localEulerAngles.z);
                     }
                 }
@@ -533,7 +576,14 @@ namespace HurricaneVR.Framework.Core.Player
 
             if (IsGrounded)
             {
-                if (Inputs.IsJumpActivated && CanJump && MovementEnabled)
+                bool jumpTriggered = false;
+#if ENABLE_INPUT_SYSTEM
+                if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame) jumpTriggered = true;
+#endif
+                try { if (Input.GetKeyDown(KeyCode.Space)) jumpTriggered = true; } catch { }
+                if (Inputs != null && Inputs.IsJumpActivated) jumpTriggered = true;
+
+                if (jumpTriggered && CanJump && MovementEnabled)
                 {
                     yVelocity = JumpVelocity;
                 }
@@ -680,18 +730,71 @@ namespace HurricaneVR.Framework.Core.Player
 
         protected virtual Vector2 GetMovementAxis()
         {
-            return Inputs.MovementAxis;
+            Vector2 input = Inputs != null ? Inputs.MovementAxis : Vector2.zero;
+            Vector2 wasd = ReadKeyboardMovement();
+            if (wasd.sqrMagnitude > 0.001f)
+            {
+                input = wasd;
+            }
+            return input;
+        }
+
+        private Vector2 ReadKeyboardMovement()
+        {
+            Vector2 dir = Vector2.zero;
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null)
+            {
+                if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed) dir.y += 1f;
+                if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed) dir.y -= 1f;
+                if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) dir.x -= 1f;
+                if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed) dir.x += 1f;
+            }
+#endif
+            try
+            {
+                if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) dir.y += 1f;
+                if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) dir.y -= 1f;
+                if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) dir.x -= 1f;
+                if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) dir.x += 1f;
+            }
+            catch { }
+
+            return Vector2.ClampMagnitude(dir, 1f);
         }
 
         protected virtual Vector2 GetTurnAxis()
         {
-            return Inputs.TurnAxis;
+            return Inputs != null ? Inputs.TurnAxis : Vector2.zero;
         }
 
         protected virtual void CheckSprinting()
         {
             if (!CanSprint)
                 return;
+
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed))
+            {
+                Sprinting = true;
+                return;
+            }
+#endif
+            try
+            {
+                if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
+                {
+                    Sprinting = true;
+                    return;
+                }
+            }
+            catch { }
+
+            if (Inputs == null)
+            {
+                Sprinting = false;
+                return;
+            }
 
             if (Inputs.SprintRequiresDoubleClick)
             {

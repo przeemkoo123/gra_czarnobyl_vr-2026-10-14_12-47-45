@@ -1197,6 +1197,7 @@ GameObject:
   - component: {fileID: 1232542619}
   - component: {fileID: 1232542618}
   - component: {fileID: 1232542617}
+  - component: {fileID: 1232542620}
   m_Layer: 0
   m_Name: GAME_LOGIC
   m_TagString: Untagged
@@ -1246,6 +1247,72 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ChernobylVR.Core.ReactorCore
   _params: {fileID: 11400000, guid: 3ad97d2b470c47a4094f228cafe32dc6, type: 2}
   _autoStartOnAwake: 1
+--- !u!114 &1232542620
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1232542616}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e5e60b46373e2ce1fb62a2846ef7e8f8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ChernobylVR.Core.ReactorCoreSimulation
+  _coreTemperature: 300
+  _initialTemperature: 300
+  _ambientTemperature: 25
+  _criticalTemperature: 1000
+  _warningTemperature: 700
+  _baseHeatGrowthRate: 6
+  _overpowerHeatMultiplier: 35
+  _underpowerHeatMultiplier: 15
+  _failureHeatRateMultiplier: 12
+  _maxCoolingEfficiency: 45
+  _primaryCircuitPressure: 15.5
+  _nominalPressure: 15.5
+  _criticalPressure: 25
+  _warningPressure: 19
+  _intenseCoolingThreshold: 0.75
+  _intenseCoolingPressureRate: 2.5
+  _pumpBlockadeInstantSpike: 4
+  _pumpBlockadeContinuousRiseRate: 3
+  _pressureRecoveryRate: 1.2
+  _reactorPower: 1600
+  _initialPower: 1600
+  _maxPower: 3200
+  _minSafePower: 1200
+  _maxSafePower: 2000
+  _powerChangeRate: 350
+  _pumpEfficiency: 1
+  _coolantFlow: 0.6
+  _isPumpBlocked: 0
+  _controlRodInsertion: 0.5
+  _activeFailuresCount: 0
+  _showDebugGUI: 1
+  _enableKeyboardShortcuts: 1
+  _toggleGuiKey: 9
+  OnMeltdown:
+    m_PersistentCalls:
+      m_Calls: []
+  OnTemperatureChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  OnPressureChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  OnPowerChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  OnPowerSafeZoneChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  OnPumpBlockadeChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  OnEmergencyScram:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!4 &1232542619
 Transform:
   m_ObjectHideFlags: 0

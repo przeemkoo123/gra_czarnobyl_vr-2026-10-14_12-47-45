@@ -226,6 +226,27 @@ namespace ChernobylVR.Core
         // =========================================================================================
         // CYKL ŻYCIA MONOBEHAVIOUR
         // =========================================================================================
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void AutoEnsureInstance()
+        {
+            if (Instance == null && FindAnyObjectByType<ReactorCoreSimulation>() == null)
+            {
+                GameObject gameLogic = GameObject.Find("GAME_LOGIC");
+                if (gameLogic != null)
+                {
+                    gameLogic.AddComponent<ReactorCoreSimulation>();
+                    Debug.Log("[ReactorCoreSimulation] Automatycznie zainicjalizowano panel symulacji na obiekcie 'GAME_LOGIC'.");
+                }
+                else
+                {
+                    GameObject go = new GameObject("ReactorCoreSimulation_Manager");
+                    go.AddComponent<ReactorCoreSimulation>();
+                    DontDestroyOnLoad(go);
+                    Debug.Log("[ReactorCoreSimulation] Utworzono obiekt ReactorCoreSimulation_Manager.");
+                }
+            }
+        }
+
         private void Awake()
         {
             if (Instance == null)
@@ -239,6 +260,7 @@ namespace ChernobylVR.Core
                 return;
             }
 
+            _showDebugGUI = true;
             ResetSimulation();
         }
 
@@ -256,6 +278,15 @@ namespace ChernobylVR.Core
 
             SimulateStep(Time.deltaTime);
             BroadcastParameters();
+
+            // Synchronizacja z ReactorCore w scenie (jeśli istnieje)
+            if (ReactorCore.Instance != null && ReactorCore.Instance.Parameters != null)
+            {
+                var p = ReactorCore.Instance.Parameters;
+                p.coreTemp = _coreTemperature;
+                p.coolantPressure = _primaryCircuitPressure;
+                p.power = _reactorPower;
+            }
         }
 
         // =========================================================================================
@@ -648,7 +679,29 @@ namespace ChernobylVR.Core
         // =========================================================================================
         private void OnGUI()
         {
-            if (!_showDebugGUI) return;
+            // Przechwytywanie klawisza Tab / F1 wewnątrz silnika IMGUI (działa zawsze, nawet bez aktywnego Input System)
+            Event e = Event.current;
+            if (e != null && e.isKey && e.type == EventType.KeyDown)
+            {
+                if (e.keyCode == KeyCode.Tab || e.keyCode == KeyCode.F1)
+                {
+                    _showDebugGUI = !_showDebugGUI;
+                    e.Use();
+                }
+            }
+
+            if (!_showDebugGUI)
+            {
+                // Dyskretny, zawsze dostępny przycisk w lewym górnym rogu ekranu, gdy okno jest zwinięte
+                GUI.color = Color.white;
+                GUI.backgroundColor = new Color(0.15f, 0.15f, 0.15f, 0.9f);
+                if (GUI.Button(new Rect(10, 10, 170, 28), "☢ POKAŻ PANEL [Tab]"))
+                {
+                    _showDebugGUI = true;
+                }
+                GUI.backgroundColor = Color.white;
+                return;
+            }
 
             // Rysowanie zgrabnego okna debugowania
             _guiWindowRect = GUI.Window(0x435A52, _guiWindowRect, DrawDebugWindow, "☢ REAKTOR: PANEL BALANSU & DEBUGU");
@@ -657,6 +710,21 @@ namespace ChernobylVR.Core
         private void DrawDebugWindow(int windowId)
         {
             GUILayout.BeginVertical();
+
+            // Pasek z przyciskiem zamykania
+            GUILayout.BeginHorizontal();
+            GUI.color = Color.yellow;
+            GUILayout.Label("TRYB TESTOWY BALANSU", GUILayout.Width(190));
+            GUI.color = Color.white;
+            GUI.backgroundColor = new Color(0.8f, 0.3f, 0.3f);
+            if (GUILayout.Button("SCHOWAJ [Tab]", GUILayout.Height(20)))
+            {
+                _showDebugGUI = false;
+            }
+            GUI.backgroundColor = Color.white;
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(2);
 
             // Status Meltdown
             if (_hasMeltedDown)

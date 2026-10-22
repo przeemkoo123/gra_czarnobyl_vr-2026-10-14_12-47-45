@@ -76,13 +76,25 @@ namespace HurricaneVR.Framework.ControllerInput
 
         public bool UpdateInputs { get; set; } = true;
 
-        public HVRController RightController => HVRInputManager.Instance.RightController;
-        public HVRController LeftController => HVRInputManager.Instance.LeftController;
+        public HVRController RightController => HVRInputManager.Instance != null ? HVRInputManager.Instance.RightController : null;
+        public HVRController LeftController => HVRInputManager.Instance != null ? HVRInputManager.Instance.LeftController : null;
 
-        public HVRControllerType RightControllerType => RightController.ControllerType;
-        public HVRControllerType LeftControllerType => LeftController.ControllerType;
+        public HVRControllerType RightControllerType => RightController != null ? RightController.ControllerType : HVRControllerType.None;
+        public HVRControllerType LeftControllerType => LeftController != null ? LeftController.ControllerType : HVRControllerType.None;
 
-        public HVRController TeleportController => TeleportHandSide == HVRHandSide.Left ? HVRInputManager.Instance.LeftController : HVRInputManager.Instance.RightController;
+        public HVRController TeleportController
+        {
+            get
+            {
+                if (HVRInputManager.Instance == null) return null;
+                return TeleportHandSide == HVRHandSide.Left ? HVRInputManager.Instance.LeftController : HVRInputManager.Instance.RightController;
+            }
+        }
+
+        protected virtual void Awake()
+        {
+            UseWASD = true;
+        }
 
         public void Update()
         {
@@ -106,8 +118,10 @@ namespace HurricaneVR.Framework.ControllerInput
 
             ResetState(ref LeftTriggerGrabState);
             ResetState(ref RightTriggerGrabState);
-            SetState(ref LeftTriggerGrabState, LeftController.Trigger > TriggerGrabThreshold);
-            SetState(ref RightTriggerGrabState, RightController.Trigger > TriggerGrabThreshold);
+            if (LeftController != null)
+                SetState(ref LeftTriggerGrabState, LeftController.Trigger > TriggerGrabThreshold);
+            if (RightController != null)
+                SetState(ref RightTriggerGrabState, RightController.Trigger > TriggerGrabThreshold);
 
             MovementAxis = GetMovementAxis();
             TurnAxis = GetTurnAxis();
@@ -179,7 +193,7 @@ namespace HurricaneVR.Framework.ControllerInput
 
         protected virtual bool GetIsJumpActivated()
         {
-            if (RightController.ControllerType == HVRControllerType.Vive)
+            if (RightController != null && RightController.ControllerType == HVRControllerType.Vive)
             {
                 return false; //todo
             }
@@ -192,7 +206,7 @@ namespace HurricaneVR.Framework.ControllerInput
             left = false;
             right = false;
             
-            if (!CanDistanceGrab)
+            if (!CanDistanceGrab || LeftController == null || RightController == null)
             {
                 return;
             }
@@ -226,7 +240,7 @@ namespace HurricaneVR.Framework.ControllerInput
             left = false;
             right = false;
             
-            if (!CanDistanceGrab)
+            if (!CanDistanceGrab || LeftController == null || RightController == null)
             {
                 return;
             }
@@ -287,12 +301,13 @@ namespace HurricaneVR.Framework.ControllerInput
 
         protected virtual bool GetIsLeftGrabActivated()
         {
-            return LeftController.GripButtonState.JustActivated;
+            return LeftController != null && LeftController.GripButtonState.JustActivated;
         }
 
 
         protected virtual bool GetIsLeftHoldActive()
         {
+            if (LeftController == null) return false;
             IsLeftTriggerHoldActive = LeftController.Trigger > TriggerGrabThreshold;
             IsLeftGripHoldActive = LeftController.GripButtonState.Active;
             if (CanTriggerGrab && IsLeftTriggerHoldActive)
@@ -305,12 +320,13 @@ namespace HurricaneVR.Framework.ControllerInput
 
         protected virtual bool GetIsRightGrabActivated()
         {
-            return RightController.GripButtonState.JustActivated;
+            return RightController != null && RightController.GripButtonState.JustActivated;
         }
 
 
         protected virtual bool GetIsRightHoldActive()
         {
+            if (RightController == null) return false;
             IsRightTriggerHoldActive = RightController.Trigger > TriggerGrabThreshold;
             IsRightGripHoldActive = RightController.GripButtonState.Active;
             if (CanTriggerGrab && IsRightTriggerHoldActive)
@@ -390,6 +406,7 @@ namespace HurricaneVR.Framework.ControllerInput
         {
             if (SwapMovementAxis)
             {
+                if (LeftController == null) return Vector2.zero;
                 if (LeftController.ControllerType == HVRControllerType.Vive)
                 {
                     if (Mathf.Abs(LeftController.TrackpadAxis.y) > .6f)
@@ -406,6 +423,7 @@ namespace HurricaneVR.Framework.ControllerInput
                 return LeftController.JoystickAxis;
             }
 
+            if (RightController == null) return Vector2.zero;
             if (RightController.ControllerType == HVRControllerType.Vive)
             {
                 if (Mathf.Abs(RightController.TrackpadAxis.y) > .6f)
@@ -424,7 +442,8 @@ namespace HurricaneVR.Framework.ControllerInput
 
         protected virtual bool GetTeleportDeactivated()
         {
-            if (HVRInputManager.Instance.RightController.ControllerType == HVRControllerType.Vive)
+            if (TeleportController == null) return false;
+            if (HVRInputManager.Instance != null && HVRInputManager.Instance.RightController != null && HVRInputManager.Instance.RightController.ControllerType == HVRControllerType.Vive)
             {
                 return HVRController.GetButtonState(HVRHandSide.Right, HVRButtons.Menu).JustDeactivated;
             }
@@ -434,7 +453,8 @@ namespace HurricaneVR.Framework.ControllerInput
 
         protected virtual bool GetTeleportActivated()
         {
-            if (HVRInputManager.Instance.RightController.ControllerType == HVRControllerType.Vive)
+            if (TeleportController == null) return false;
+            if (HVRInputManager.Instance != null && HVRInputManager.Instance.RightController != null && HVRInputManager.Instance.RightController.ControllerType == HVRControllerType.Vive)
             {
                 return HVRController.GetButtonState(HVRHandSide.Right, HVRButtons.Menu).Active;
             }
@@ -444,6 +464,18 @@ namespace HurricaneVR.Framework.ControllerInput
 
         protected virtual bool GetSprinting()
         {
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed))
+                return true;
+#endif
+            try
+            {
+                if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) return true;
+            }
+            catch { }
+
+            if (LeftController == null) return false;
+
             if (LeftController.ControllerType == HVRControllerType.Vive)
             {
                 SprintRequiresDoubleClick = true;
@@ -451,7 +483,7 @@ namespace HurricaneVR.Framework.ControllerInput
             }
 
             SprintRequiresDoubleClick = false;
-            if (RightController.ControllerType == HVRControllerType.WMR)
+            if (RightController != null && RightController.ControllerType == HVRControllerType.WMR)
             {
                 return RightController.TrackPadRight.JustActivated;
             }
