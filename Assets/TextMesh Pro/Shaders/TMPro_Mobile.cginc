@@ -102,6 +102,7 @@ pixel_t VertShader(vertex_t input)
 float4 PixShader(pixel_t input) : SV_Target
 {
     UNITY_SETUP_INSTANCE_ID(input);
+			UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
     float d = tex2D(_MainTex, input.texcoord0.xy).a;
 

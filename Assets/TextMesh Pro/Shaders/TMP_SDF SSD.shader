@@ -122,6 +122,8 @@ SubShader {
 
         #pragma multi_compile __ UNITY_UI_CLIP_RECT
         #pragma multi_compile __ UNITY_UI_ALPHACLIP
+		#pragma multi_compile_instancing
+		#pragma multi_compile _ STEREO_INSTANCING_ON STEREO_MULTIVIEW_ON
 
         #include "UnityCG.cginc"
         #include "UnityUI.cginc"
@@ -234,6 +236,7 @@ SubShader {
         fixed4 PixShader(pixel_t input) : SV_Target
         {
             UNITY_SETUP_INSTANCE_ID(input);
+			UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
             float c = tex2D(_MainTex, input.atlas).a;
 

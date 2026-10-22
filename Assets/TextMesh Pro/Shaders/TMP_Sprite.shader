@@ -58,6 +58,8 @@ Shader "TextMeshPro/Sprite"
 
             #pragma multi_compile __ UNITY_UI_CLIP_RECT
             #pragma multi_compile __ UNITY_UI_ALPHACLIP
+		#pragma multi_compile_instancing
+		#pragma multi_compile _ STEREO_INSTANCING_ON STEREO_MULTIVIEW_ON
 
 			struct appdata_t
 			{
@@ -112,6 +114,7 @@ Shader "TextMeshPro/Sprite"
 
 			fixed4 frag(v2f IN) : SV_Target
 			{
+				UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
 				half4 color = (tex2D(_MainTex, IN.texcoord) + _TextureSampleAdd) * IN.color;
 
                 #if UNITY_UI_CLIP_RECT

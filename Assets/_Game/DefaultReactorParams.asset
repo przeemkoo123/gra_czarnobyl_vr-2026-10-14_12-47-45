@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a44eb144047a344b960fd00a8d341cb, type: 3}
+  m_Name: DefaultReactorParams
+  m_EditorClassIdentifier: Assembly-CSharp::ChernobylVR.Core.ReactorParameters
+  coreTemp: 280
+  coreTempStart: 280
+  coreTempMax: 1000
+  coreTempSafeMax: 350
+  coreTempSafeMin: 200
+  power: 1600
+  powerStart: 1600
+  powerMax: 3200
+  powerMin: 200
+  powerSafeMax: 2400
+  powerSafeMin: 800
+  coolantPressure: 15.7
+  coolantPressureStart: 15.7
+  coolantPressureMax: 25
+  coolantPressureSafe: 18
+  activeCoolantPumps: 6
+  coolantFlowRate: 1
+  heatRateMultiplier: 80
+  coolRatePerPump: 12
+  powerChangeRate: 200
