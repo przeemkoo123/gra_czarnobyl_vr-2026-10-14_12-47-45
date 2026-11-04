@@ -1,0 +1,66 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_Sciana
+  m_Shader: {fileID: 4800000, guid: e98bb322350cecf469f99f5668022032, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords:
+  - _ENABLEDAMAGE_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: c70d9a854fbf68d479b3bd1a3b769830, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DamageMask:
+        m_Texture: {fileID: 2800000, guid: 54450763735105a40bf8361b7256ffdd, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NormalMap:
+        m_Texture: {fileID: 2800000, guid: c46ece16c05f4ed438cf75468ca647db, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OcclusionMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoughnessMap:
+        m_Texture: {fileID: 2800000, guid: 11f967d7b72ed674ca0e21af5e3ba9ee, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BumpScale: 1
+    - _CrackAmount: 0.6
+    - _DirtAmount: 0.65
+    - _EnableDamage: 1
+    - _HueShift: 0
+    - _Metallic: 0
+    - _OcclusionStrength: 1
+    - _PeelAmount: 0.8
+    - _PeelEdgeBump: 1
+    - _Saturation: 0.78
+    m_Colors:
+    - _BaseColor: {r: 1.0592158, g: 1.2550981, b: 1.1680393, a: 1}
+    - _DamageTiling: {r: 9, g: 1, b: 0, a: 0}
+    - _DirtColor: {r: 0.32156864, g: 0.2627451, b: 0.19607843, a: 1}
+    - _PlasterColor: {r: 0.76862746, g: 0.7372549, b: 0.6901961, a: 1}
+    - _Tiling: {r: 25, g: 2, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

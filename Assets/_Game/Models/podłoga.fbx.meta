@@ -3,7 +3,12 @@ guid: 749a8432ec3bd434fb24acafe709f496
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: "Pod\u0142oga"
+    second: {fileID: 2100000, guid: 679c92d7bf2795d45935e87500a4f86a, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
