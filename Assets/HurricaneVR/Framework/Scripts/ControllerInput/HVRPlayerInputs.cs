@@ -344,26 +344,32 @@ namespace HurricaneVR.Framework.ControllerInput
 
             if (SwapMovementAxis)
             {
-                if (RightController.ControllerType == HVRControllerType.Vive)
+                if (RightController != null)
                 {
-                    if (RightController.TrackpadButtonState.Active)
-                        vrAxis = RightController.TrackpadAxis;
-                }
-                else
-                {
-                    vrAxis = RightController.JoystickAxis;
+                    if (RightController.ControllerType == HVRControllerType.Vive)
+                    {
+                        if (RightController.TrackpadButtonState.Active)
+                            vrAxis = RightController.TrackpadAxis;
+                    }
+                    else
+                    {
+                        vrAxis = RightController.JoystickAxis;
+                    }
                 }
             }
             else
             {
-                if (LeftController.ControllerType == HVRControllerType.Vive)
+                if (LeftController != null)
                 {
-                    if (LeftController.TrackpadButtonState.Active)
-                        vrAxis = LeftController.TrackpadAxis;
-                }
-                else
-                {
-                    vrAxis = LeftController.JoystickAxis;
+                    if (LeftController.ControllerType == HVRControllerType.Vive)
+                    {
+                        if (LeftController.TrackpadButtonState.Active)
+                            vrAxis = LeftController.TrackpadAxis;
+                    }
+                    else
+                    {
+                        vrAxis = LeftController.JoystickAxis;
+                    }
                 }
             }
 
@@ -494,6 +500,8 @@ namespace HurricaneVR.Framework.ControllerInput
 
         protected virtual bool GetCrouch()
         {
+            if (RightController == null) return false;
+
             if (RightController.ControllerType == HVRControllerType.Vive)
             {
                 return RightController.TrackPadUp.JustActivated;
