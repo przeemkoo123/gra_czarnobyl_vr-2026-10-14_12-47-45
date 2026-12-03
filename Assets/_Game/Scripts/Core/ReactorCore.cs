@@ -148,13 +148,24 @@ namespace ChernobylVR.Core
 
         public void SetActivePumps(int count)
         {
-            _params.activeCoolantPumps = Mathf.Clamp(count, 0, 8);
+            _params.activeCoolantPumps = Mathf.Clamp(count, 0, 4);
         }
 
         public void TogglePump(bool isOn)
         {
             int delta = isOn ? 1 : -1;
             SetActivePumps(_params.activeCoolantPumps + delta);
+        }
+
+        /// <summary>
+        /// Awaryjny upust pary — natychmiast obniża ciśnienie chłodziwa o podaną wartość (MPa).
+        /// </summary>
+        public void ReleasePressure(float amount)
+        {
+            if (!_isRunning || _params == null || amount <= 0f) return;
+            _params.coolantPressure = Mathf.Max(0f, _params.coolantPressure - amount);
+            BroadcastValues();
+            Debug.Log($"[ReactorCore] Upust pary! Ciśnienie spadło o {amount:F1} MPa (aktualnie: {_params.coolantPressure:F1} MPa).");
         }
 
         public void StartReactor()

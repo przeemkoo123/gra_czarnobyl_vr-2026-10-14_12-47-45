@@ -27,8 +27,9 @@ MonoBehaviour:
   coolantPressureStart: 15.7
   coolantPressureMax: 25
   coolantPressureSafe: 18
-  activeCoolantPumps: 6
+  activeCoolantPumps: 2
+  activeCoolantPumpsStart: 2
   coolantFlowRate: 1
   heatRateMultiplier: 80
-  coolRatePerPump: 12
+  coolRatePerPump: 36
   powerChangeRate: 200

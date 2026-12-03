@@ -59,20 +59,24 @@ namespace ChernobylVR.Core
         public float coolantPressureSafe = 18f;
 
         [Header("=== POMPY CHŁODZĄCE ===")]
-        [Range(0, 8)]
-        [Tooltip("Liczba aktywnych pomp chłodzących (max 8)")]
-        public int activeCoolantPumps = 6;
+        [Range(0, 4)]
+        [Tooltip("Liczba aktywnych pomp chłodzących")]
+        public int activeCoolantPumps = 2;
+
+        [Range(0, 4)]
+        [Tooltip("Liczba aktywnych pomp na starcie (reset po restarcie gry)")]
+        public int activeCoolantPumpsStart = 2;
 
         [Tooltip("Przepływ chłodziwa (0 = brak, 1 = pełny)")]
         [Range(0f, 1f)]
         public float coolantFlowRate = 1f;
 
         [Header("=== WSPÓŁCZYNNIKI SYMULACJI ===")]
-        [Tooltip("Szybkość wzrostu temperatury przy pełnej mocy (°C/s) — przy 50% mocy daje 60°C/s równoważąc 6 pomp")]
+        [Tooltip("Szybkość wzrostu temperatury przy pełnej mocy (°C/s) — przy 50% mocy daje 60°C/s")]
         public float heatRateMultiplier = 120f;
 
-        [Tooltip("Skuteczność chłodzenia na pompę (°C/s) — 6 pomp daje 60°C/s")]
-        public float coolRatePerPump = 10f;
+        [Tooltip("Skuteczność chłodzenia na pompę (°C/s) — 2 pompy po 30 dają 60°C/s")]
+        public float coolRatePerPump = 30f;
 
         [Tooltip("Szybkość zmiany mocy reaktora (MW/s)")]
         public float powerChangeRate = 400f;
@@ -85,7 +89,7 @@ namespace ChernobylVR.Core
             coreTemp        = coreTempStart;
             power           = powerStart;
             coolantPressure = coolantPressureStart;
-            activeCoolantPumps = 6;
+            activeCoolantPumps = activeCoolantPumpsStart;
             coolantFlowRate = 1f;
         }
     }
