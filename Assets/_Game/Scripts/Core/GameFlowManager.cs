@@ -18,6 +18,10 @@ namespace ChernobylVR.Core
         [Header("Czas przetrwania wymagany do wygranej (sekundy)")]
         [SerializeField] private float _survivalTimeRequired = 240f; // 4 minuty
 
+        [Header("Tryb testowy")]
+        [Tooltip("Gdy włączone, zatrzymuje licznik czasu i wyłącza automatyczny koniec gry po przegranej")]
+        [SerializeField] private bool _disableTimer = true;
+
         [Header("Opóźnienie intro przed startem reaktora (sekundy)")]
         [Tooltip("Ustaw 0 na czas testów, żeby reaktor działał od razu")]
         [SerializeField] private float _introDelay = 0f;
@@ -49,6 +53,7 @@ namespace ChernobylVR.Core
         public float SurvivalProgress => Mathf.Clamp01(_elapsedTime / _survivalTimeRequired);
         public bool IsAZ5Unlocked => _az5Unlocked;
         public bool IsGameEnded => _gameEnded;
+        public bool IsTimerDisabled => _disableTimer;
 
         void Awake()
         {
@@ -95,7 +100,7 @@ namespace ChernobylVR.Core
                 }
             }
 
-            if (_state != GameState.Running || _gameEnded) return;
+            if (_state != GameState.Running || _gameEnded || _disableTimer) return;
 
             _elapsedTime += Time.deltaTime;
 
@@ -157,7 +162,7 @@ namespace ChernobylVR.Core
 
         private void HandleMeltdown()
         {
-            if (_gameEnded) return;
+            if (_gameEnded || _disableTimer) return;
             _gameEnded = true;
             _state = GameState.GameOver;
             OnGameOver?.Invoke();

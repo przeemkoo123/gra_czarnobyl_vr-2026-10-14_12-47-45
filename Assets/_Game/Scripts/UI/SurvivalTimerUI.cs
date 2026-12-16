@@ -116,6 +116,19 @@ namespace ChernobylVR.UI
 
         private void UpdateRunningTimer(GameFlowManager flow)
         {
+            if (flow.IsTimerDisabled)
+            {
+                _timerText.color = _normalColor;
+                _timerText.text = "TRYB TESTOWY";
+
+                if (_statusText != null)
+                {
+                    _statusText.color = _normalColor;
+                    _statusText.text = "LICZNIK WYŁĄCZONY";
+                }
+                return;
+            }
+
             float displaySeconds = _countDown ? flow.RemainingTime : flow.ElapsedTime;
             TimeSpan timeSpan = TimeSpan.FromSeconds(Mathf.Max(0f, displaySeconds));
             string timeFormatted = string.Format("{0:D2}:{1:D2}", timeSpan.Minutes, timeSpan.Seconds);

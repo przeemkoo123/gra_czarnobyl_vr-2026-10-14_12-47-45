@@ -1,5 +1,6 @@
 using UnityEngine;
 using HurricaneVR.Framework.Components;
+using HurricaneVR.Framework.Core;
 using ChernobylVR.Core;
 
 namespace ChernobylVR.Interactions
@@ -33,6 +34,46 @@ namespace ChernobylVR.Interactions
         {
             _tracker = GetComponent<HVRRotationTracker>();
             _tracker.AngleChanged.AddListener(OnAngleChanged);
+            SetupVRValveGrabbable();
+        }
+
+        private void SetupVRValveGrabbable()
+        {
+            var grabbable = GetComponent<HVRGrabbable>();
+            if (grabbable == null)
+                return;
+
+            grabbable.Stationary = true;
+            grabbable.RequireLineOfSight = false;
+            grabbable.ForceGrabbable = false;
+
+            var handleColliders = GetComponentsInChildren<Collider>(true);
+            foreach (var col in handleColliders)
+            {
+                if (col == null || col.gameObject == gameObject)
+                    continue;
+
+                var child = col.GetComponent<HVRGrabbableChild>();
+                if (child == null)
+                {
+                    child = col.gameObject.AddComponent<HVRGrabbableChild>();
+                }
+                child.ParentGrabbable = grabbable;
+            }
+
+            if (transform.parent != null)
+            {
+                var allParentColliders = transform.parent.GetComponentsInChildren<Collider>(true);
+                foreach (var handleCol in handleColliders)
+                {
+                    if (handleCol == null) continue;
+                    foreach (var otherCol in allParentColliders)
+                    {
+                        if (otherCol == null || otherCol.transform.IsChildOf(transform)) continue;
+                        Physics.IgnoreCollision(handleCol, otherCol, true);
+                    }
+                }
+            }
         }
 
         private void OnAngleChanged(float angle, float delta)

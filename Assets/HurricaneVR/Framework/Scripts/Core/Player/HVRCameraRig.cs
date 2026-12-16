@@ -1,9 +1,12 @@
 ﻿using System.Collections;
 using UnityEngine;
 using UnityEngine.Serialization;
+using UnityEngine.SpatialTracking;
+using UnityEngine.XR;
 
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
+using InputSystemTrackedPoseDriver = UnityEngine.InputSystem.XR.TrackedPoseDriver;
 #endif
 
 
@@ -110,8 +113,84 @@ namespace HurricaneVR.Framework.Core.Player
         public bool IsMine { get; set; } = true;
 
 
+        protected virtual void Awake()
+        {
+            ConfigureCameraTrackedPoseDriver();
+        }
+
+        private void ConfigureCameraTrackedPoseDriver()
+        {
+            if (!Camera)
+                return;
+
+#if ENABLE_INPUT_SYSTEM
+            var legacyDriver = Camera.GetComponent<TrackedPoseDriver>();
+            if (legacyDriver)
+            {
+                legacyDriver.enabled = false;
+                Destroy(legacyDriver);
+            }
+
+            var inputDriver = Camera.GetComponent<InputSystemTrackedPoseDriver>();
+            if (!inputDriver)
+            {
+                inputDriver = Camera.gameObject.AddComponent<InputSystemTrackedPoseDriver>();
+            }
+
+            inputDriver.trackingType = InputSystemTrackedPoseDriver.TrackingType.RotationAndPosition;
+            inputDriver.updateType = InputSystemTrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
+            inputDriver.ignoreTrackingState = false;
+
+            if (inputDriver.positionInput.action == null || inputDriver.positionInput.action.bindings.Count == 0)
+            {
+                inputDriver.positionInput = new InputActionProperty(new InputAction(
+                    "HMD Position",
+                    InputActionType.Value,
+                    "<XRHMD>/centerEyePosition",
+                    expectedControlType: "Vector3"));
+            }
+
+            if (inputDriver.rotationInput.action == null || inputDriver.rotationInput.action.bindings.Count == 0)
+            {
+                inputDriver.rotationInput = new InputActionProperty(new InputAction(
+                    "HMD Rotation",
+                    InputActionType.Value,
+                    "<XRHMD>/centerEyeRotation",
+                    expectedControlType: "Quaternion"));
+            }
+
+            if (inputDriver.trackingStateInput.action == null || inputDriver.trackingStateInput.action.bindings.Count == 0)
+            {
+                inputDriver.trackingStateInput = new InputActionProperty(new InputAction(
+                    "HMD Tracking State",
+                    InputActionType.Value,
+                    "<XRHMD>/trackingState",
+                    expectedControlType: "Integer"));
+            }
+
+            inputDriver.enabled = true;
+#endif
+        }
+
         protected virtual void Start()
         {
+            if (!XRSettings.isDeviceActive && Camera)
+            {
+                if (FloorOffset)
+                {
+                    FloorOffset.localRotation = Quaternion.identity;
+                    FloorOffset.localScale = Vector3.one;
+                }
+
+                if (CameraScale)
+                {
+                    CameraScale.localRotation = Quaternion.identity;
+                    CameraScale.localScale = Vector3.one;
+                }
+
+                Camera.localRotation = Quaternion.identity;
+            }
+
             if (DebugCalibMode == HVRDebugCalibrate.HMDMoved)
             {
                 StartCoroutine(CalibrateOnHMDMoved());
@@ -175,7 +254,14 @@ namespace HurricaneVR.Framework.Core.Player
         /// </summary>
         protected virtual float GetYOffset()
         {
-            return SittingOffset + CameraYOffset + PlayerControllerYOffset;
+            float baseOffset = SittingOffset + CameraYOffset + PlayerControllerYOffset;
+
+            if (Camera && Camera.localPosition.y < 0.05f && Mathf.Approximately(SittingOffset, 0f) && Mathf.Approximately(CameraYOffset, 0f))
+            {
+                return EyeHeight + PlayerControllerYOffset;
+            }
+
+            return baseOffset;
         }
 
         private void UpdateFloorOffset()
@@ -205,13 +291,16 @@ namespace HurricaneVR.Framework.Core.Player
                         CameraYOffset += DebugKeyboardIncrement;
                     }
 #elif ENABLE_INPUT_SYSTEM
-                if (Keyboard.current[Key.UpArrow].wasPressedThisFrame)
+                if (Keyboard.current != null)
                 {
-                    CameraYOffset += DebugKeyboardIncrement;
-                }
-                else if (Keyboard.current[Key.DownArrow].wasPressedThisFrame)
-                {
-                    CameraYOffset += -DebugKeyboardIncrement;
+                    if (Keyboard.current[Key.UpArrow].wasPressedThisFrame)
+                    {
+                        CameraYOffset += DebugKeyboardIncrement;
+                    }
+                    else if (Keyboard.current[Key.DownArrow].wasPressedThisFrame)
+                    {
+                        CameraYOffset += -DebugKeyboardIncrement;
+                    }
                 }
 #endif
                 }
@@ -224,10 +313,10 @@ namespace HurricaneVR.Framework.Core.Player
                         Calibrate();
                     }
 #elif ENABLE_INPUT_SYSTEM
-            if (Keyboard.current[HeightCalibrateKey].wasPressedThisFrame)
-            {
-               Calibrate();
-            }
+                    if (Keyboard.current != null && Keyboard.current[HeightCalibrateKey].wasPressedThisFrame)
+                    {
+                        Calibrate();
+                    }
 #endif
                 }
             }

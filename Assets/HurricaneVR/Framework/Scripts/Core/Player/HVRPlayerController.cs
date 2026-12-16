@@ -5,6 +5,7 @@ using HurricaneVR.Framework.Components;
 using HurricaneVR.Framework.ControllerInput;
 using HurricaneVR.Framework.Core.Grabbers;
 using UnityEngine;
+using UnityEngine.XR;
 //using UnityEngine.SpatialTracking;
 
 #if ENABLE_INPUT_SYSTEM
@@ -263,6 +264,11 @@ namespace HurricaneVR.Framework.Core.Player
 
         protected virtual void Start()
         {
+            if (!XRSettings.isDeviceActive)
+            {
+                transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+            }
+
             Reset();
         }
 
@@ -392,7 +398,7 @@ namespace HurricaneVR.Framework.Core.Player
 
         protected virtual void UpdateHeight()
         {
-            CharacterController.height = Mathf.Clamp(CameraRig.AdjustedCameraHeight, MinHeight, CameraRig.AdjustedCameraHeight);
+            CharacterController.height = Mathf.Max(MinHeight, CameraRig.AdjustedCameraHeight);
             CharacterController.center = new Vector3(0, CharacterController.height * .5f + CharacterController.skinWidth, 0f);
         }
 
@@ -432,9 +438,31 @@ namespace HurricaneVR.Framework.Core.Player
             _previousTurnAxis = GetTurnAxis().x;
         }
 
+        private bool IsVRHeadTrackingActive()
+        {
+            if (!XRSettings.isDeviceActive)
+                return false;
+
+#if ENABLE_INPUT_SYSTEM
+            var hmd = UnityEngine.InputSystem.InputSystem.GetDevice<UnityEngine.InputSystem.XR.XRHMD>();
+            if (hmd != null && hmd.added)
+            {
+                return hmd.isTracked.isPressed || hmd.trackingState.ReadValue() != 0;
+            }
+#endif
+
+            var head = InputDevices.GetDeviceAtXRNode(XRNode.CenterEye);
+            if (!head.isValid)
+                head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
+            if (head.isValid && head.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked, out bool isTracked))
+                return isTracked;
+
+            return true;
+        }
+
         protected virtual void HandlMouseRotation()
         {
-            if (!MouseTurning) return;
+            if (!MouseTurning || IsVRHeadTrackingActive()) return;
 
 #if ENABLE_INPUT_SYSTEM
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
@@ -489,14 +517,13 @@ namespace HurricaneVR.Framework.Core.Player
             {
                 if (mouseDelta.sqrMagnitude > 0.0001f)
                 {
-                    var offset = Quaternion.Euler(new Vector3(0, mouseDelta.x * MouseSensitivityX * 0.15f, 0));
-                    transform.rotation *= offset;
+                    transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y + mouseDelta.x * MouseSensitivityX * 0.15f, 0f);
 
                     if (Camera != null)
                     {
                         float currentPitch = Mathf.DeltaAngle(0f, Camera.localEulerAngles.x);
                         float newPitch = Mathf.Clamp(currentPitch - mouseDelta.y * MouseSensitivityY * 0.15f, -85f, 85f);
-                        Camera.localEulerAngles = new Vector3(newPitch, Camera.localEulerAngles.y, Camera.localEulerAngles.z);
+                        Camera.localEulerAngles = new Vector3(newPitch, 0f, 0f);
                     }
                 }
             }
@@ -532,7 +559,7 @@ namespace HurricaneVR.Framework.Core.Player
                 return;
             }
 
-            if (!_waitingForCameraMovement)
+            if (!_waitingForCameraMovement && IsVRHeadTrackingActive())
             {
                 HandleHMDMovement();
             }
@@ -833,7 +860,7 @@ namespace HurricaneVR.Framework.Core.Player
 
         protected virtual void CheckCrouching()
         {
-            if (!CanCrouch)
+            if (!CanCrouch || Inputs == null)
                 return;
 
             if (!_crouchInProgress && CameraHeight >= CrouchMinHeight)
