@@ -73,7 +73,7 @@ namespace ChernobylVR.Interactions
             ReactorCore.Instance?.SetControlRodInsertion(insertion);
 
             // Kliknięcie przy przejściu przez 50%
-            if (_clickSound != null &&
+            if (_clickSound != null && _lastValue >= 0f &&
                 ((_lastValue < 0.5f && insertion >= 0.5f) || (_lastValue > 0.5f && insertion <= 0.5f)))
             {
                 _clickSound.Play();
