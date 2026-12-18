@@ -14,22 +14,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ChernobylVR.Core.ReactorParameters
   coreTemp: 280
   coreTempStart: 280
-  coreTempMax: 1000
-  coreTempSafeMax: 350
+  coreTempMax: 950
+  coreTempSafeMax: 550
   coreTempSafeMin: 200
-  power: 1600
-  powerStart: 1600
+  power: 1200
+  powerStart: 1200
   powerMax: 3200
   powerMin: 200
-  powerSafeMax: 2400
-  powerSafeMin: 800
-  coolantPressure: 15.7
-  coolantPressureStart: 15.7
-  coolantPressureMax: 25
-  coolantPressureSafe: 18
-  activeCoolantPumps: 2
-  activeCoolantPumpsStart: 2
-  coolantFlowRate: 1
-  heatRateMultiplier: 80
-  coolRatePerPump: 36
-  powerChangeRate: 200
+  powerSafeMax: 2200
+  powerSafeMin: 1000
+  coolantPressure: 14.5
+  coolantPressureStart: 14.5
+  coolantPressureSafeMin: 10
+  coolantPressureMax: 24.5
+  coolantPressureSafe: 18.5
+  activeCoolantPumps: 1
+  activeCoolantPumpsStart: 1
+  coolantFlowRate: 0
+  heatRateMultiplier: 76
+  coolRatePerPump: 34
+  powerChangeRate: 320
+  intenseCoolingThreshold: 0.78
+  intenseCoolingPressureRate: 1.6
+  instabilityRisePerParam: 0.055
+  instabilityDecayRate: 0.09

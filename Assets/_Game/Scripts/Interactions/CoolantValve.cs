@@ -7,10 +7,7 @@ namespace ChernobylVR.Interactions
 {
     /// <summary>
     /// Podpina tracker kąta/obrotu (HVRRotationTracker) pokrętła/zaworu do sterowania przepływem chłodziwa.
-    /// W HurricaneVR zawór/pokrętło (HVRPhysicsDial) używa HVRRotationTracker do odczytu obrotu.
-    /// 
-    /// 0 = zawór zamknięty (brak chłodziwa)
-    /// 1 = zawór otwarty (pełny przepływ)
+    /// 0 = zawór zamknięty (brak chłodziwa), 1 = zawór otwarty (pełny przepływ).
     /// </summary>
     [RequireComponent(typeof(HVRRotationTracker))]
     public class CoolantValve : MonoBehaviour
@@ -24,11 +21,14 @@ namespace ChernobylVR.Interactions
 
         public enum ValveType
         {
-            CoolantFlow,    // steruje przepływem chłodziwa
-            SteamRelief     // upust pary (zdarzenie losowe)
+            CoolantFlow,
+            SteamRelief
         }
 
         private HVRRotationTracker _tracker;
+        public float CurrentValue01 { get; private set; }
+
+        public static event System.Action<float> OnSteamValveChanged;
 
         void Awake()
         {
@@ -37,11 +37,16 @@ namespace ChernobylVR.Interactions
             SetupVRValveGrabbable();
         }
 
+        void Start()
+        {
+            // Zsynchronizuj początkową pozycję zaworu (0%) z ReactorCore
+            ApplyTrackerValue(playSound: false, delta: 0f);
+        }
+
         private void SetupVRValveGrabbable()
         {
             var grabbable = GetComponent<HVRGrabbable>();
-            if (grabbable == null)
-                return;
+            if (grabbable == null) return;
 
             grabbable.Stationary = true;
             grabbable.RequireLineOfSight = false;
@@ -50,8 +55,7 @@ namespace ChernobylVR.Interactions
             var handleColliders = GetComponentsInChildren<Collider>(true);
             foreach (var col in handleColliders)
             {
-                if (col == null || col.gameObject == gameObject)
-                    continue;
+                if (col == null || col.gameObject == gameObject) continue;
 
                 var child = col.GetComponent<HVRGrabbableChild>();
                 if (child == null)
@@ -76,11 +80,19 @@ namespace ChernobylVR.Interactions
             }
         }
 
-        private void OnAngleChanged(float angle, float delta)
+        private void OnAngleChanged(float clampedAngle, float delta)
         {
-            float maxAngle = _tracker.MaximumAngle > 0 ? _tracker.MaximumAngle : 360f;
-            float normalized = Mathf.Clamp01(angle / maxAngle);
+            ApplyTrackerValue(playSound: true, delta: delta);
+        }
+
+        private void ApplyTrackerValue(bool playSound, float delta)
+        {
+            if (_tracker == null) return;
+
+            float maxAngle = _tracker.MaximumAngle > 0f ? _tracker.MaximumAngle : 360f;
+            float normalized = Mathf.Clamp01(Mathf.Abs(_tracker.Angle) / maxAngle);
             float value = _invertDirection ? 1f - normalized : normalized;
+            CurrentValue01 = value;
 
             switch (_valveType)
             {
@@ -93,12 +105,11 @@ namespace ChernobylVR.Interactions
                     break;
             }
 
-            if (_turnSound != null && !_turnSound.isPlaying && Mathf.Abs(delta) > 0.5f)
+            if (playSound && _turnSound != null && !_turnSound.isPlaying && Mathf.Abs(delta) > 0.5f)
+            {
                 _turnSound.Play();
+            }
         }
-
-        // Event dla zewnętrznych systemów (np. SteamValveEvent)
-        public static event System.Action<float> OnSteamValveChanged;
 
         void OnDestroy()
         {

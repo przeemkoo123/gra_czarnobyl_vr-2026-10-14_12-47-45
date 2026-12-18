@@ -1,56 +1,52 @@
-using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.InputSystem;
+using ChernobylVR.Audio;
 using ChernobylVR.UI;
 
 namespace ChernobylVR.Core
 {
     /// <summary>
-    /// Zarządza przepływem gry: start → rozgrywka → odblokowanie AZ-5 → win/lose.
-    /// Jeden egzemplarz na scenie.
+    /// Zarządza przepływem gry: start → procedura krokowa → odblokowanie AZ-5 → wygrana / eksplozja → plansza końcowa.
     /// </summary>
     public class GameFlowManager : MonoBehaviour
     {
         public static GameFlowManager Instance { get; private set; }
 
         [Header("Czas przetrwania wymagany do wygranej (sekundy)")]
-        [SerializeField] private float _survivalTimeRequired = 240f; // 4 minuty
+        [SerializeField] private float _survivalTimeRequired = 150f; // 2.5 minuty
 
         [Header("Tryb testowy")]
         [Tooltip("Gdy włączone, zatrzymuje licznik czasu i wyłącza automatyczny koniec gry po przegranej")]
-        [SerializeField] private bool _disableTimer = true;
+        [SerializeField] private bool _disableTimer = false;
 
         [Header("Opóźnienie intro przed startem reaktora (sekundy)")]
-        [Tooltip("Ustaw 0 na czas testów, żeby reaktor działał od razu")]
-        [SerializeField] private float _introDelay = 0f;
+        [SerializeField] private float _introDelay = 0.5f;
 
-        [Header("Zakończenie gry — Ściemnienie ekranu (Fade to Black)")]
-        [Tooltip("Po ilu sekundach od wciśnięcia AZ-5 ekran zaczyna ciemnieć")]
-        [SerializeField] private float _victoryFadeDelay = 6f;
+        [Header("Zakończenie gry")]
+        [SerializeField] private float _victoryBoardDelay = 0.8f;
+        [SerializeField] private float _meltdownBoardDelay = 1.8f;
 
-        [Tooltip("Czas trwania ściemnienia ekranu (sekundy)")]
-        [SerializeField] private float _fadeDuration = 3f;
-
-        [Header("Eventy Unity (podpinasz w Inspectorze)")]
+        [Header("Eventy Unity")]
         public UnityEvent OnGameStarted;
         public UnityEvent OnAZ5Unlocked;
         public UnityEvent OnVictory;
         public UnityEvent OnGameOver;
 
-        // Stan gry
-        private float   _elapsedTime   = 0f;
-        private bool    _az5Unlocked   = false;
-        private bool    _gameEnded     = false;
-        private GameState _state       = GameState.Intro;
+        private float _elapsedTime = 0f;
+        private bool _countdownStarted = false;
+        private bool _az5Unlocked = false;
+        private bool _gameEnded = false;
+        private GameState _state = GameState.Intro;
 
         public enum GameState { Intro, Running, Victory, GameOver }
         public GameState State => _state;
         public float ElapsedTime => _elapsedTime;
         public float SurvivalTimeRequired => _survivalTimeRequired;
         public float RemainingTime => Mathf.Max(0f, _survivalTimeRequired - _elapsedTime);
-        public float SurvivalProgress => Mathf.Clamp01(_elapsedTime / _survivalTimeRequired);
+        public float SurvivalProgress => Mathf.Clamp01(_elapsedTime / Mathf.Max(1f, _survivalTimeRequired));
+        public bool IsCountdownStarted => _countdownStarted;
         public bool IsAZ5Unlocked => _az5Unlocked;
         public bool IsGameEnded => _gameEnded;
         public bool IsTimerDisabled => _disableTimer;
@@ -59,14 +55,21 @@ namespace ChernobylVR.Core
         {
             Instance = this;
 
-            if (VRScreenFader.Instance == null && GetComponent<VRScreenFader>() == null)
+            if (EndGameBoardUI.Instance == null && GetComponent<EndGameBoardUI>() == null)
             {
-                gameObject.AddComponent<VRScreenFader>();
+                gameObject.AddComponent<EndGameBoardUI>();
             }
         }
 
-        void OnEnable()  => ReactorCore.OnMeltdown += HandleMeltdown;
-        void OnDisable() => ReactorCore.OnMeltdown -= HandleMeltdown;
+        void OnEnable()
+        {
+            ReactorCore.OnMeltdownWithCause += HandleMeltdownWithCause;
+        }
+
+        void OnDisable()
+        {
+            ReactorCore.OnMeltdownWithCause -= HandleMeltdownWithCause;
+        }
 
         void Start()
         {
@@ -83,37 +86,49 @@ namespace ChernobylVR.Core
 
         void Update()
         {
-            // Szybki restart klawiszem R podczas testów PCVR (nowy Input System)
+            // Szybki restart w trakcie testów tylko z Shift+R, albo samo R po końcu gry
             if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
             {
-                RestartGame();
-            }
-
-            // Możliwość restartu z kontrolera VR po zakończeniu gry
-            if (_gameEnded && HurricaneVR.Framework.ControllerInput.HVRInputManager.Instance != null)
-            {
-                var input = HurricaneVR.Framework.ControllerInput.HVRInputManager.Instance;
-                if ((input.RightController != null && (input.RightController.PrimaryButton || input.RightController.Trigger > 0.8f)) ||
-                    (input.LeftController != null && (input.LeftController.PrimaryButton || input.LeftController.Trigger > 0.8f)))
+                if (_gameEnded || Keyboard.current.leftShiftKey.isPressed)
                 {
                     RestartGame();
+                    return;
                 }
             }
 
-            if (_state != GameState.Running || _gameEnded || _disableTimer) return;
+            if (_state != GameState.Running || _gameEnded || _disableTimer || !_countdownStarted) return;
 
             _elapsedTime += Time.deltaTime;
 
             if (!_az5Unlocked && _elapsedTime >= _survivalTimeRequired)
+            {
                 UnlockAZ5();
+            }
         }
 
         private void StartGame()
         {
             _state = GameState.Running;
             ReactorCore.Instance?.StartReactor();
+
+            // Jeśli brak menedżera procedury w scenie, odliczanie startuje od razu
+            if (ReactorProcedureManager.Instance == null)
+            {
+                _countdownStarted = true;
+            }
+
             OnGameStarted?.Invoke();
             Debug.Log("[GameFlow] Gra rozpoczęta — reaktor uruchomiony.");
+        }
+
+        /// <summary>
+        /// Rozpoczyna odliczanie głównego zegara testu (po ukończeniu rozruchu chłodzenia w Kroku 1).
+        /// </summary>
+        public void StartCountdownTimer()
+        {
+            if (_countdownStarted) return;
+            _countdownStarted = true;
+            Debug.Log("[GameFlow] Rozpoczęto odliczanie czasu testu!");
         }
 
         private void UnlockAZ5()
@@ -128,66 +143,87 @@ namespace ChernobylVR.Core
         {
             if (_gameEnded) return;
 
-            // Zabezpieczenie: przycisk reaguje dopiero po zakończeniu odliczania (odblokowaniu AZ-5)
             if (!_az5Unlocked)
             {
-                Debug.LogWarning("[GameFlow] Przycisk AZ-5 jest jeszcze zablokowany! Przetrwaj do końca czasu testu.");
+                ReactorProcedureManager.Instance?.NotifyEarlyAZ5Press();
+                ReactorAudioFeedback.Instance?.PlayErrorBuzz();
+                Debug.LogWarning("[GameFlow] Przycisk AZ-5 jest jeszcze zablokowany! Wykonaj procedurę do końca czasu.");
                 return;
             }
 
-            Debug.Log("[GameFlow] WCIŚNIĘTO PRZYCISK AZ-5 — TEST ZALICZONY! ZWYCIĘSTWO!");
+            TriggerVictory(byAZ5: true);
+        }
+
+        /// <summary>Wywołaj przy automatycznym bezpiecznym wygaszeniu po końcu odliczania.</summary>
+        public void TriggerAutoVictory()
+        {
+            if (_gameEnded) return;
+            TriggerVictory(byAZ5: false);
+        }
+
+        private void TriggerVictory(bool byAZ5)
+        {
+            if (_gameEnded) return;
+
+            Debug.Log("[GameFlow] ZWYCIĘSTWO! Test reaktora zakończony sukcesem.");
             _gameEnded = true;
             _state = GameState.Victory;
             ReactorCore.Instance?.StopReactor();
             OnVictory?.Invoke();
 
+            ReactorAudioFeedback.Instance?.PlayVictoryFanfare();
+
             ChernobylVR.Narrative.NeedlePrinter.Instance?.PrintMessage(
-                "PILNY TELEGRAM Z MOSKWY:\nZMIANA ZAKOŃCZONA SUKCESEM!\nPartia jest dumna z towarzysza. Promieniowanie w normie: 3.6 R/h (ani dobrze, ani źle).\nDeputat na mleko i Order Przodownika Pracy zatwierdzone.\nDo zobaczenia jutro o 6:00 rano!");
+                "PILNY TELEGRAM Z MOSKWY:\nZMIANA ZAKOŃCZONA SUKCESEM!\nPartia jest dumna z towarzysza. Promieniowanie: 3.6 R/h.");
 
-            StartCoroutine(VictorySequence());
+            StartCoroutine(VictorySequence(byAZ5));
         }
 
-        private IEnumerator VictorySequence()
+        private IEnumerator VictorySequence(bool byAZ5)
         {
-            yield return new WaitForSeconds(_victoryFadeDelay);
-
-            string endMessage = "*** KATASTROFA ODDALONA ***\n\n" +
-                                "Reaktor nr 4 został bezpiecznie wygaszony.\n" +
-                                "Moskwa dziękuje za wzorową służbę!\n\n" +
-                                "Do zobaczenia jutro o 6:00 rano, Towarzyszu.\n\n" +
-                                "[Wciśnij spust kontrolera VR lub klawisz 'R', aby zagrać ponownie]";
-
-            VRScreenFader.Instance?.FadeToBlack(_fadeDuration, endMessage);
+            yield return new WaitForSeconds(_victoryBoardDelay);
+            EndGameBoardUI.Instance?.ShowVictory(byAZ5);
         }
 
-        private void HandleMeltdown()
+        private void HandleMeltdownWithCause(string cause)
         {
             if (_gameEnded || _disableTimer) return;
+
             _gameEnded = true;
             _state = GameState.GameOver;
             OnGameOver?.Invoke();
-            Debug.Log("[GameFlow] GAME OVER — stopienie rdzenia.");
+            Debug.Log("[GameFlow] GAME OVER — eksplozja rdzenia: " + cause);
 
-            StartCoroutine(MeltdownSequence());
+            ReactorAudioFeedback.Instance?.PlayExplosionSequence();
+            StartCoroutine(MeltdownSequence(cause));
         }
 
-        private IEnumerator MeltdownSequence()
+        private IEnumerator MeltdownSequence(string cause)
         {
-            yield return new WaitForSeconds(1.5f);
+            yield return new WaitForSeconds(_meltdownBoardDelay);
+            EndGameBoardUI.Instance?.ShowMeltdown(cause);
+        }
 
-            string endMessage = "!!! AWARIA KATASTROFALNA !!!\n\n" +
-                                "Rdzeń reaktora uległ stopieniu i eksplodował.\n" +
-                                "Promieniowanie: 15 000 R/h.\n\n" +
-                                "GAME OVER\n\n" +
-                                "[Wciśnij spust kontrolera VR lub klawisz 'R', aby spróbować ponownie]";
-
-            VRScreenFader.Instance?.FadeToBlack(2.0f, endMessage);
+        public void ForceUnlockAZ5ForTest()
+        {
+            _countdownStarted = true;
+            _elapsedTime = _survivalTimeRequired;
+            if (!_az5Unlocked) UnlockAZ5();
         }
 
         public void RestartGame()
         {
             UnityEngine.SceneManagement.SceneManager.LoadScene(
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+        }
+
+        public void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
     }
 }

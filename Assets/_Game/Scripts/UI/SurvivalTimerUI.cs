@@ -6,41 +6,29 @@ using ChernobylVR.Core;
 namespace ChernobylVR.UI
 {
     /// <summary>
-    /// Wyświetla czas przetrwania / odliczanie do odblokowania procedury awaryjnej AZ-5.
-    /// Działa zarówno z 3D TextMeshPro w przestrzeni świata (World Space),
-    /// jak i z Canvas UI (TextMeshProUGUI).
+    /// Wyświetla czas przetrwania / odliczanie nad centralnym oknem sterowni.
     /// </summary>
     public class SurvivalTimerUI : MonoBehaviour
     {
         [Header("Komponenty Tekstowe")]
-        [Tooltip("Główny tekst licznika (np. 03:45). Jeśli puste, pobierze TMP_Text z tego obiektu")]
         [SerializeField] private TMP_Text _timerText;
-
-        [Tooltip("Opcjonalny dodatkowy tekst statusu pod licznikiem (np. 'TEST W TOKU')")]
         [SerializeField] private TMP_Text _statusText;
 
         [Header("Opcje Odliczania")]
-        [Tooltip("Czy odliczać czas w dół do 00:00 (true) czy od 00:00 w górę (false)?")]
         [SerializeField] private bool _countDown = true;
+        [SerializeField] private string _timePrefix = "CZAS TESTU: ";
 
-        [Tooltip("Prefiks przed czasem (np. 'CZAS TESTU: ')")]
-        [SerializeField] private string _timePrefix = "CZAS DO AZ-5: ";
-
-        [Header("Kolorystyka w stylu radzieckich wyświetlaczy VFD / LED")]
-        [SerializeField] private Color _normalColor = new Color(0.2f, 1f, 0.4f, 1f);     // Radziecki zielony fosfor
-        [SerializeField] private Color _warningColor = new Color(1f, 0.7f, 0.1f, 1f);    // Bursztynowy / pomarańczowy
-        [SerializeField] private Color _unlockedColor = new Color(1f, 0.2f, 0.2f, 1f);   // Pulsujący czerwony alarm
-        [SerializeField] private Color _victoryColor = new Color(0.3f, 0.8f, 1f, 1f);    // Błękitny sukces
+        [Header("Kolorystyka")]
+        [SerializeField] private Color _normalColor = new Color(0.2f, 1f, 0.4f, 1f);
+        [SerializeField] private Color _warningColor = new Color(1f, 0.7f, 0.1f, 1f);
+        [SerializeField] private Color _unlockedColor = new Color(1f, 0.2f, 0.2f, 1f);
+        [SerializeField] private Color _victoryColor = new Color(0.3f, 0.85f, 1f, 1f);
 
         [Header("Sygnał dźwiękowy (opcjonalny)")]
-        [Tooltip("Dźwięk odtworzony w momencie odblokowania przycisku AZ-5")]
         [SerializeField] private AudioSource _unlockedSound;
 
         [Header("Orientacja w przestrzeni VR")]
-        [Tooltip("Gdy włączone: napis zawsze płynnie obraca się w stronę oczu gracza (tylko w osi Y, bez kołysania na boki)")]
         [SerializeField] private bool _facePlayer = false;
-
-        [Tooltip("Odwróć o 180° jeśli napis jest tyłem")]
         [SerializeField] private bool _flip180 = false;
 
         private bool _soundPlayed = false;
@@ -52,7 +40,6 @@ namespace ChernobylVR.UI
             {
                 _timerText = GetComponent<TMP_Text>();
             }
-
             _cachedCam = Camera.main;
         }
 
@@ -64,7 +51,7 @@ namespace ChernobylVR.UI
                 if (_cachedCam != null)
                 {
                     Vector3 lookDir = transform.position - _cachedCam.transform.position;
-                    lookDir.y = 0f; // Blokujemy oś Y, aby napis nie przechylał się przy ruchach głową góra/dół ani przy tilt/roll
+                    lookDir.y = 0f;
                     if (lookDir.sqrMagnitude > 0.001f)
                     {
                         if (_flip180) lookDir = -lookDir;
@@ -94,21 +81,21 @@ namespace ChernobylVR.UI
 
                 case GameFlowManager.GameState.Victory:
                     _timerText.color = _victoryColor;
-                    _timerText.text = "ZMIANA ZAKOŃCZONA!\nMOSKWA JEST DUMNA";
+                    _timerText.text = "ZMIANA ZAKOŃCZONA SUKCESEM!";
                     if (_statusText != null)
                     {
                         _statusText.color = _victoryColor;
-                        _statusText.text = "DEPUTAT NA MLEKO PRZYZNANY. DO JUTRA O 6:00!";
+                        _statusText.text = "ORDER PRZODOWNIKA PRACY PRZYZNANY!";
                     }
                     break;
 
                 case GameFlowManager.GameState.GameOver:
                     _timerText.color = Color.red;
-                    _timerText.text = "!!! MELTDOWN !!!";
+                    _timerText.text = "!!! MELTDOWN / EKSPLOZJA !!!";
                     if (_statusText != null)
                     {
                         _statusText.color = Color.red;
-                        _statusText.text = "EKSPLOZJA RDZENIA — GAME OVER";
+                        _statusText.text = "AWARIA KATASTROFALNA — GAME OVER";
                     }
                     break;
             }
@@ -120,11 +107,17 @@ namespace ChernobylVR.UI
             {
                 _timerText.color = _normalColor;
                 _timerText.text = "TRYB TESTOWY";
+                return;
+            }
 
+            if (!flow.IsCountdownStarted)
+            {
+                _timerText.color = _warningColor;
+                _timerText.text = "SAMOUCZEK: POZNAJ PULPIT";
                 if (_statusText != null)
                 {
-                    _statusText.color = _normalColor;
-                    _statusText.text = "LICZNIK WYŁĄCZONY";
+                    _statusText.color = _warningColor;
+                    _statusText.text = "WYKONUJ POLECENIA NA LEWYM MONITORZE";
                 }
                 return;
             }
@@ -135,15 +128,14 @@ namespace ChernobylVR.UI
 
             if (flow.IsAZ5Unlocked)
             {
-                // Efekt pulsowania / migania tekstu po odblokowaniu AZ-5
-                bool flashOn = Mathf.PingPong(Time.time * 3f, 1f) > 0.4f;
-                _timerText.color = flashOn ? _unlockedColor : new Color(_unlockedColor.r, _unlockedColor.g, _unlockedColor.b, 0.2f);
-                _timerText.text = "AZ-5 ODBLOKOWANY!";
+                bool flashOn = Mathf.PingPong(Time.time * 3f, 1f) > 0.35f;
+                _timerText.color = flashOn ? _unlockedColor : new Color(_unlockedColor.r, _unlockedColor.g, _unlockedColor.b, 0.25f);
+                _timerText.text = "AZ-5 ODBLOKOWANY! WCIŚNIJ CZERWONY PRZYCISK!";
 
                 if (_statusText != null)
                 {
                     _statusText.color = _unlockedColor;
-                    _statusText.text = "WCIŚNIJ CZERWONY PRZYCISK AZ-5!";
+                    _statusText.text = "ZAKOŃCZ TEST PRZYCISKIEM AZ-5";
                 }
 
                 if (!_soundPlayed && _unlockedSound != null)
@@ -154,17 +146,7 @@ namespace ChernobylVR.UI
             }
             else
             {
-                // Normalne odliczanie
-                // Jeśli zostało poniżej 30 sekund — zmień kolor na bursztynowy ostrzegawczy
-                if (_countDown && flow.RemainingTime <= 30f)
-                {
-                    _timerText.color = _warningColor;
-                }
-                else
-                {
-                    _timerText.color = _normalColor;
-                }
-
+                _timerText.color = (_countDown && flow.RemainingTime <= 30f) ? _warningColor : _normalColor;
                 _timerText.text = $"{_timePrefix}{timeFormatted}";
 
                 if (_statusText != null)

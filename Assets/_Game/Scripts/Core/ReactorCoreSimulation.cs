@@ -226,25 +226,10 @@ namespace ChernobylVR.Core
         // =========================================================================================
         // CYKL ŻYCIA MONOBEHAVIOUR
         // =========================================================================================
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        // Wyłączone — jedynym silnikiem symulacji jest ChernobylVR.Core.ReactorCore
         private static void AutoEnsureInstance()
         {
-            if (Instance == null && FindAnyObjectByType<ReactorCoreSimulation>() == null)
-            {
-                GameObject gameLogic = GameObject.Find("GAME_LOGIC");
-                if (gameLogic != null)
-                {
-                    gameLogic.AddComponent<ReactorCoreSimulation>();
-                    Debug.Log("[ReactorCoreSimulation] Automatycznie zainicjalizowano panel symulacji na obiekcie 'GAME_LOGIC'.");
-                }
-                else
-                {
-                    GameObject go = new GameObject("ReactorCoreSimulation_Manager");
-                    go.AddComponent<ReactorCoreSimulation>();
-                    DontDestroyOnLoad(go);
-                    Debug.Log("[ReactorCoreSimulation] Utworzono obiekt ReactorCoreSimulation_Manager.");
-                }
-            }
+            return;
         }
 
         private void Awake()

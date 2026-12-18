@@ -174,6 +174,10 @@ namespace HurricaneVR.Framework.Core.Player
         private float yVelocity;
         private Vector3 xzVelocity;
         private Quaternion _preTeleportRotation;
+        private float _mousePitch;
+#if ENABLE_INPUT_SYSTEM
+        private UnityEngine.InputSystem.XR.TrackedPoseDriver _cameraPoseDriver;
+#endif
 
         [SerializeField]
         private float _actualVelocity;
@@ -196,6 +200,12 @@ namespace HurricaneVR.Framework.Core.Player
                 Neck = Camera;
 
             _cameraStartingPosition = Camera.localPosition;
+#if ENABLE_INPUT_SYSTEM
+            if (Camera != null)
+            {
+                _cameraPoseDriver = Camera.GetComponent<UnityEngine.InputSystem.XR.TrackedPoseDriver>();
+            }
+#endif
 
             Inputs = GetComponent<HVRPlayerInputs>();
             MouseTurning = true;
@@ -462,7 +472,29 @@ namespace HurricaneVR.Framework.Core.Player
 
         protected virtual void HandlMouseRotation()
         {
-            if (!MouseTurning || IsVRHeadTrackingActive()) return;
+            if (IsVRHeadTrackingActive())
+            {
+#if ENABLE_INPUT_SYSTEM
+                if (_cameraPoseDriver != null && !_cameraPoseDriver.enabled)
+                {
+                    _cameraPoseDriver.enabled = true;
+                }
+#endif
+                return;
+            }
+
+            if (!MouseTurning) return;
+
+#if ENABLE_INPUT_SYSTEM
+            if (_cameraPoseDriver == null && Camera != null)
+            {
+                _cameraPoseDriver = Camera.GetComponent<UnityEngine.InputSystem.XR.TrackedPoseDriver>();
+            }
+            if (_cameraPoseDriver != null && _cameraPoseDriver.enabled)
+            {
+                _cameraPoseDriver.enabled = false;
+            }
+#endif
 
 #if ENABLE_INPUT_SYSTEM
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
@@ -521,11 +553,18 @@ namespace HurricaneVR.Framework.Core.Player
 
                     if (Camera != null)
                     {
-                        float currentPitch = Mathf.DeltaAngle(0f, Camera.localEulerAngles.x);
-                        float newPitch = Mathf.Clamp(currentPitch - mouseDelta.y * MouseSensitivityY * 0.15f, -85f, 85f);
-                        Camera.localEulerAngles = new Vector3(newPitch, 0f, 0f);
+                        _mousePitch = Mathf.Clamp(_mousePitch - mouseDelta.y * MouseSensitivityY * 0.15f, -85f, 85f);
+                        Camera.localRotation = Quaternion.Euler(_mousePitch, 0f, 0f);
                     }
                 }
+            }
+        }
+
+        protected virtual void LateUpdate()
+        {
+            if (MouseTurning && !IsVRHeadTrackingActive() && Camera != null)
+            {
+                Camera.localRotation = Quaternion.Euler(_mousePitch, 0f, 0f);
             }
         }
 

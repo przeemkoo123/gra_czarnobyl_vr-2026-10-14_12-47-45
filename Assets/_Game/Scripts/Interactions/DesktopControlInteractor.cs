@@ -2,28 +2,24 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using HurricaneVR.Framework.Components;
 using HurricaneVR.Framework.Core.Utils;
-using HurricaneVR.Framework.Shared;
+using ChernobylVR.Core;
 
 namespace ChernobylVR.Interactions
 {
     /// <summary>
     /// Pozwala na obsługę fizycznych elementów pulpitu (przycisków, przełączników, dźwigni i zaworów)
     /// z poziomu myszy i klawiatury (obok pełnej obsługi VR z HurricaneVR).
-    /// - Przycisk (HVRPhysicsButton): LPM lub E wciska przycisk fizycznie.
-    /// - Przełącznik (CoolantPumpSwitch): LPM lub E przełącza stan góra/dół.
-    /// - Dźwignia / Zawór (HVRPhysicsDial / HVRPhysicsLever): przytrzymanie LPM + ruch myszy lub kółko myszy płynnie obraca/przesuwa element.
     /// </summary>
     public class DesktopControlInteractor : MonoBehaviour
     {
         [Header("Zasięg i warstwa interakcji")]
-        [SerializeField] private float _interactDistance = 2.6f;
+        [SerializeField] private float _interactDistance = 2.8f;
         [SerializeField] private LayerMask _interactMask = ~0;
 
         [Header("Parametry sterowania")]
-        [SerializeField] private float _buttonPressForce = 35f;
+        [SerializeField] private float _buttonPressForce = 38f;
         [SerializeField] private float _dragAngularSpeed = 160f;
         [SerializeField] private float _scrollAngularImpulse = 220f;
-        [SerializeField] private float _switchToggleSpeed = 14f;
 
         private Camera _cam;
         private HVRPhysicsButton _hoveredButton;
@@ -33,12 +29,8 @@ namespace ChernobylVR.Interactions
         private CoolantValve _hoveredValve;
         private string _hoverPrompt = string.Empty;
 
-        // Aktywny element podczas przeciągania lub przełączania
         private HVRPhysicsButton _heldButton;
         private HVRPhysicsDial _draggedDial;
-        private HVRPhysicsDial _togglingSwitch;
-        private float _toggleDirection;
-        private float _toggleTimer;
 
         private void Awake()
         {
@@ -48,17 +40,23 @@ namespace ChernobylVR.Interactions
 
         private void Update()
         {
+            if (GameFlowManager.Instance != null && GameFlowManager.Instance.IsGameEnded)
+            {
+                _hoverPrompt = string.Empty;
+                _heldButton = null;
+                ReleaseDraggedDial();
+                return;
+            }
+
             if (_cam == null) _cam = Camera.main;
             if (_cam == null) return;
 
-            UpdateSwitchToggle();
             UpdateHoverRaycast();
             HandleInput();
         }
 
         private void FixedUpdate()
         {
-            // Fizyczne wciskanie przycisku dopóki przytrzymywany jest klawisz/LPM
             if (_heldButton != null && _heldButton.Rigidbody != null)
             {
                 Vector3 pressDir = _heldButton.transform.TransformDirection(
@@ -81,7 +79,16 @@ namespace ChernobylVR.Interactions
 
             if (_draggedDial != null)
             {
-                _hoverPrompt = "Przeciągnij myszą lub użyj Scrolla";
+                if (_draggedDial.GetComponentInParent<CoolantValve>() != null)
+                {
+                    var valve = _draggedDial.GetComponentInParent<CoolantValve>();
+                    _hoverPrompt = $"ZAWÓR CHŁODZIWA: {(valve.CurrentValue01 * 100f):F0}%  [Przeciągnij myszą / Scroll]";
+                }
+                else
+                {
+                    float power = ReactorCore.Instance != null ? ReactorCore.Instance.Power : 0f;
+                    _hoverPrompt = $"DŹWIGNIA MOCY: {power:F0} MW  [Przeciągnij myszą / Scroll]";
+                }
                 return;
             }
 
@@ -97,9 +104,25 @@ namespace ChernobylVR.Interactions
             {
                 _hoveredButton = btn;
                 var relief = btn.GetComponentInParent<PressureReliefButton>();
-                _hoverPrompt = relief != null
-                    ? "[LPM / E] Wciśnij: UPUST PARY"
-                    : "[LPM / E] Wciśnij: PRZYCISK";
+                var az5 = btn.GetComponentInParent<AZ5ButtonController>();
+
+                if (relief != null)
+                {
+                    _hoverPrompt = relief.IsReady
+                        ? "[LPM / E] Wciśnij: UPUST PARY (GOTOWY)"
+                        : $"UPUST PARY — ładuje się ({relief.CooldownRemaining:F1} s)";
+                }
+                else if (az5 != null)
+                {
+                    bool unlocked = GameFlowManager.Instance != null && GameFlowManager.Instance.IsAZ5Unlocked;
+                    _hoverPrompt = unlocked
+                        ? "[LPM / E] WCIŚNIJ: AZ-5 (ZAKOŃCZ TEST!)"
+                        : "[LPM / E] AZ-5 (ZABLOKOWANY DO KOŃCA TESTU)";
+                }
+                else
+                {
+                    _hoverPrompt = "[LPM / E] Wciśnij: PRZYCISK";
+                }
                 return;
             }
 
@@ -113,15 +136,19 @@ namespace ChernobylVR.Interactions
 
                 if (_hoveredPumpSwitch != null)
                 {
-                    _hoverPrompt = "[LPM / E] Przełącz: POMPA CHŁODZENIA";
+                    string state = _hoveredPumpSwitch.IsTripped
+                        ? "AWARIA! (wyłącz i włącz)"
+                        : (_hoveredPumpSwitch.IsOn ? "WŁĄCZONA" : "WYŁĄCZONA");
+                    _hoverPrompt = $"[LPM / E] POMPA {_hoveredPumpSwitch.PumpIndex + 1}: {state}";
                 }
                 else if (_hoveredRodLever != null)
                 {
-                    _hoverPrompt = "[LPM + Mysz / Scroll] Przesuń: DŹWIGNIA MOCY";
+                    float power = ReactorCore.Instance != null ? ReactorCore.Instance.Power : 0f;
+                    _hoverPrompt = $"[LPM + Mysz / Scroll] DŹWIGNIA MOCY ({power:F0} MW)";
                 }
                 else if (_hoveredValve != null)
                 {
-                    _hoverPrompt = "[LPM + Mysz / Scroll] Obróć: ZAWÓR CHŁODZIWA";
+                    _hoverPrompt = $"[LPM + Mysz / Scroll] ZAWÓR CHŁODZIWA ({(_hoveredValve.CurrentValue01 * 100f):F0}%)";
                 }
                 else
                 {
@@ -138,7 +165,7 @@ namespace ChernobylVR.Interactions
             bool ePressed = WasInteractKeyPressed();
             bool eHeld = IsInteractKeyHeld();
 
-            // 1. Przyciski (wciskanie)
+            // 1. Przyciski
             if ((primaryDown || ePressed) && _hoveredButton != null)
             {
                 _heldButton = _hoveredButton;
@@ -148,13 +175,13 @@ namespace ChernobylVR.Interactions
                 _heldButton = null;
             }
 
-            // 2. Przełączniki 2-stanowe (klik = zmiana stanu)
-            if ((primaryDown || ePressed) && _hoveredPumpSwitch != null && _hoveredDial != null)
+            // 2. Przełączniki pomp (klik = przełączenie)
+            if ((primaryDown || ePressed) && _hoveredPumpSwitch != null)
             {
-                StartSwitchToggle(_hoveredDial, _hoveredPumpSwitch);
+                _hoveredPumpSwitch.ToggleFromDesktop();
             }
 
-            // 3. Dźwignie ciągłe i zawory (przytrzymanie LPM + ruch myszy lub kółko myszy)
+            // 3. Dźwignia mocy i zawór chłodziwa
             if (primaryDown && _hoveredDial != null && _hoveredPumpSwitch == null)
             {
                 _draggedDial = _hoveredDial;
@@ -162,25 +189,22 @@ namespace ChernobylVR.Interactions
 
             if (primaryUp || !primaryHeld)
             {
-                if (_draggedDial != null)
-                {
-                    _draggedDial.TargetAngularVelocity = 0f;
-                    if (_draggedDial.Rigidbody != null)
-                        _draggedDial.Rigidbody.angularVelocity = Vector3.zero;
-                    _draggedDial = null;
-                }
+                ReleaseDraggedDial();
             }
 
             if (_draggedDial != null)
             {
                 Vector2 delta = GetMouseDelta();
-                float input = _hoveredValve != null || _draggedDial.GetComponentInParent<CoolantValve>() != null
+                float input = _draggedDial.GetComponentInParent<CoolantValve>() != null
                     ? delta.x
                     : delta.y;
                 _draggedDial.TargetAngularVelocity = input * _dragAngularSpeed * 0.05f;
+                if (Mathf.Approximately(input, 0f) && _draggedDial.Joint != null)
+                {
+                    _draggedDial.Joint.targetAngularVelocity = Vector3.zero;
+                }
             }
 
-            // Obsługa kółka myszy bez konieczności przytrzymywania LPM
             float scroll = GetMouseScrollY();
             if (Mathf.Abs(scroll) > 0.01f && _hoveredDial != null && _hoveredPumpSwitch == null && _hoveredDial.Rigidbody != null)
             {
@@ -189,40 +213,26 @@ namespace ChernobylVR.Interactions
             }
         }
 
-        private void StartSwitchToggle(HVRPhysicsDial dial, CoolantPumpSwitch pumpSwitch)
+        private void ReleaseDraggedDial()
         {
-            var tracker = dial.GetComponent<HVRRotationTracker>();
-            float maxAngle = tracker != null && tracker.MaximumAngle > 0 ? tracker.MaximumAngle : 180f;
-            bool currentlyUp = tracker != null && tracker.ClampedAngle > (maxAngle * 0.5f);
+            if (_draggedDial == null) return;
 
-            _togglingSwitch = dial;
-            _toggleDirection = currentlyUp ? 1f : -1f;
-            _toggleTimer = 0.22f;
-        }
-
-        private void UpdateSwitchToggle()
-        {
-            if (_togglingSwitch == null) return;
-
-            _toggleTimer -= Time.deltaTime;
-            if (_toggleTimer <= 0f)
-            {
-                _togglingSwitch.TargetAngularVelocity = 0f;
-                if (_togglingSwitch.Rigidbody != null)
-                    _togglingSwitch.Rigidbody.angularVelocity = Vector3.zero;
-                _togglingSwitch = null;
-                return;
-            }
-
-            _togglingSwitch.TargetAngularVelocity = _toggleDirection * _switchToggleSpeed;
+            _draggedDial.TargetAngularVelocity = 0f;
+            if (_draggedDial.Joint != null)
+                _draggedDial.Joint.targetAngularVelocity = Vector3.zero;
+            if (_draggedDial.Rigidbody != null)
+                _draggedDial.Rigidbody.angularVelocity = Vector3.zero;
+            _draggedDial = null;
         }
 
         private void OnGUI()
         {
+            if (GameFlowManager.Instance != null && GameFlowManager.Instance.IsGameEnded)
+                return;
+
             if (Cursor.lockState != CursorLockMode.Locked && string.IsNullOrEmpty(_hoverPrompt))
                 return;
 
-            // Mały celownik na środku ekranu
             if (Cursor.lockState == CursorLockMode.Locked)
             {
                 float cx = Screen.width * 0.5f;
@@ -240,13 +250,13 @@ namespace ChernobylVR.Interactions
                 GUIStyle style = new GUIStyle(GUI.skin.label)
                 {
                     alignment = TextAnchor.MiddleCenter,
-                    fontSize = 16,
+                    fontSize = 15,
                     fontStyle = FontStyle.Bold
                 };
                 style.normal.textColor = new Color(0.92f, 0.98f, 0.92f, 1f);
 
-                Rect rect = new Rect(Screen.width * 0.5f - 220f, Screen.height * 0.5f + 24f, 440f, 32f);
-                GUI.color = new Color(0f, 0f, 0f, 0.6f);
+                Rect rect = new Rect(Screen.width * 0.5f - 270f, Screen.height * 0.5f + 24f, 540f, 34f);
+                GUI.color = new Color(0f, 0f, 0f, 0.68f);
                 GUI.DrawTexture(rect, Texture2D.whiteTexture);
                 GUI.color = Color.white;
                 GUI.Label(rect, _hoverPrompt, style);
@@ -258,7 +268,7 @@ namespace ChernobylVR.Interactions
 #if ENABLE_INPUT_SYSTEM
             if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) return true;
 #endif
-            try { return Input.GetMouseButtonDown(0); } catch { return false; }
+            return false;
         }
 
         private static bool IsPrimaryHeld()
@@ -266,7 +276,7 @@ namespace ChernobylVR.Interactions
 #if ENABLE_INPUT_SYSTEM
             if (Mouse.current != null && Mouse.current.leftButton.isPressed) return true;
 #endif
-            try { return Input.GetMouseButton(0); } catch { return false; }
+            return false;
         }
 
         private static bool WasPrimaryReleased()
@@ -274,7 +284,7 @@ namespace ChernobylVR.Interactions
 #if ENABLE_INPUT_SYSTEM
             if (Mouse.current != null && Mouse.current.leftButton.wasReleasedThisFrame) return true;
 #endif
-            try { return Input.GetMouseButtonUp(0); } catch { return false; }
+            return false;
         }
 
         private static bool WasInteractKeyPressed()
@@ -282,7 +292,7 @@ namespace ChernobylVR.Interactions
 #if ENABLE_INPUT_SYSTEM
             if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame) return true;
 #endif
-            try { return Input.GetKeyDown(KeyCode.E); } catch { return false; }
+            return false;
         }
 
         private static bool IsInteractKeyHeld()
@@ -290,7 +300,7 @@ namespace ChernobylVR.Interactions
 #if ENABLE_INPUT_SYSTEM
             if (Keyboard.current != null && Keyboard.current.eKey.isPressed) return true;
 #endif
-            try { return Input.GetKey(KeyCode.E); } catch { return false; }
+            return false;
         }
 
         private static Vector2 GetMousePosition()
@@ -298,7 +308,7 @@ namespace ChernobylVR.Interactions
 #if ENABLE_INPUT_SYSTEM
             if (Mouse.current != null) return Mouse.current.position.ReadValue();
 #endif
-            try { return Input.mousePosition; } catch { return Vector2.zero; }
+            return Vector2.zero;
         }
 
         private static Vector2 GetMouseDelta()
@@ -306,7 +316,7 @@ namespace ChernobylVR.Interactions
 #if ENABLE_INPUT_SYSTEM
             if (Mouse.current != null) return Mouse.current.delta.ReadValue();
 #endif
-            try { return new Vector2(Input.GetAxis("Mouse X") * 10f, Input.GetAxis("Mouse Y") * 10f); } catch { return Vector2.zero; }
+            return Vector2.zero;
         }
 
         private static float GetMouseScrollY()
@@ -314,7 +324,7 @@ namespace ChernobylVR.Interactions
 #if ENABLE_INPUT_SYSTEM
             if (Mouse.current != null) return Mouse.current.scroll.ReadValue().y;
 #endif
-            try { return Input.mouseScrollDelta.y; } catch { return 0f; }
+            return 0f;
         }
     }
 }

@@ -12,13 +12,13 @@ namespace ChernobylVR.Interactions
     {
         [Header("Parametry upustu pary")]
         [Tooltip("O ile MPa spada ciśnienie po jednym wciśnięciu")]
-        [SerializeField] private float _pressureDrop = 3.5f;
+        [SerializeField] private float _pressureDrop = 4.5f;
 
         [Tooltip("Czas odnowienia przycisku (sekundy)")]
-        [SerializeField] private float _cooldownSeconds = 8f;
+        [SerializeField] private float _cooldownSeconds = 6f;
 
         [Header("Feedback")]
-        [Tooltip("Zielona lampka sygnalizująca gotowość zaworu upustowego")]
+        [Tooltip("Lampka sygnalizująca gotowość zaworu upustowego")]
         [SerializeField] private Light _readyLight;
 
         [SerializeField] private AudioSource _steamSound;
@@ -28,6 +28,7 @@ namespace ChernobylVR.Interactions
         private float _cooldownRemaining = 0f;
 
         public bool IsReady => _cooldownRemaining <= 0f;
+        public float CooldownRemaining => _cooldownRemaining;
 
         private void Awake()
         {

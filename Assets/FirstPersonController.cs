@@ -160,6 +160,12 @@ public sealed class FirstPersonController : MonoBehaviour
 
     private void Update()
     {
+        if (ChernobylVR.Core.GameFlowManager.Instance != null && ChernobylVR.Core.GameFlowManager.Instance.IsGameEnded)
+        {
+            if (isCursorLocked) SetCursorLock(false);
+            return;
+        }
+
         HandleCursorLockInput();
         UpdateMouseLook();
         UpdateSnapTurnVR();

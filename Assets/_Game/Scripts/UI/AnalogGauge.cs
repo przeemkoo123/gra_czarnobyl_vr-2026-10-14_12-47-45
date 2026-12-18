@@ -4,16 +4,16 @@ using ChernobylVR.Core;
 namespace ChernobylVR.UI
 {
     /// <summary>
-    /// Steruje igłą analogowego wskaźnika na pulpicie.
-    /// Obraca wskazówkę wokół wybranej osi lokalnej.
+    /// Steruje igłą analogowego wskaźnika na pulpicie oraz dedykowaną lampką alarmową.
+    /// Każdy zegar reaguje wyłącznie na swój typ parametru.
     /// </summary>
     public class AnalogGauge : MonoBehaviour
     {
         public enum GaugeAxis
         {
-            Z_OśWskazówkiPionowej = 0,  // Standardowa tarcza na pionowej ścianie / tablicy
-            Y_OśWskazówkiPoziomej = 1,  // Tarcza leżąca płasko na blacie biurka
-            X_OśBoczna = 2              // Tarcza skierowana w bok
+            Z_OśWskazówkiPionowej = 0,
+            Y_OśWskazówkiPoziomej = 1,
+            X_OśBoczna = 2
         }
 
         [Header("Wskazówka")]
@@ -59,6 +59,8 @@ namespace ChernobylVR.UI
         private float _targetAngle;
         private float _angleVelocity;
         private Quaternion _initialLocalRotation;
+        private bool _isWarningActive;
+        private float _baseWarningIntensity = 2.0f;
 
         void Awake()
         {
@@ -71,6 +73,12 @@ namespace ChernobylVR.UI
             _initialLocalRotation = _needle.localRotation;
             _currentAngle = _minAngle;
             _targetAngle = _minAngle;
+
+            if (_warningLight != null)
+            {
+                _baseWarningIntensity = _warningLight.intensity > 0.1f ? _warningLight.intensity : 2.0f;
+                _warningLight.enabled = false;
+            }
         }
 
         void Start()
@@ -81,13 +89,13 @@ namespace ChernobylVR.UI
                 switch (_type)
                 {
                     case GaugeType.CoreTemp:
-                        UpdateGauge(p.coreTemp / p.coreTempMax);
+                        UpdateGauge(p.coreTemp / Mathf.Max(1f, p.coreTempMax));
                         break;
                     case GaugeType.Power:
-                        UpdateGauge(p.power / p.powerMax);
+                        UpdateGauge(p.power / Mathf.Max(1f, p.powerMax));
                         break;
                     case GaugeType.CoolantPressure:
-                        UpdateGauge(p.coolantPressure / p.coolantPressureMax);
+                        UpdateGauge(p.coolantPressure / Mathf.Max(1f, p.coolantPressureMax));
                         break;
                 }
                 _currentAngle = _targetAngle;
@@ -96,22 +104,22 @@ namespace ChernobylVR.UI
 
         void OnEnable()
         {
-            ReactorCore.OnCoreTempChanged        += OnTempReceived;
-            ReactorCore.OnPowerChanged           += OnPowerReceived;
+            ReactorCore.OnCoreTempChanged += OnTempReceived;
+            ReactorCore.OnPowerChanged += OnPowerReceived;
             ReactorCore.OnCoolantPressureChanged += OnPressureReceived;
-            ReactorCore.OnCoreTempWarning        += UpdateWarningLight;
-            ReactorCore.OnPowerWarning           += UpdateWarningLight;
-            ReactorCore.OnPressureWarning        += UpdateWarningLight;
+            ReactorCore.OnCoreTempWarning += OnTempWarning;
+            ReactorCore.OnPowerWarning += OnPowerWarning;
+            ReactorCore.OnPressureWarning += OnPressureWarning;
         }
 
         void OnDisable()
         {
-            ReactorCore.OnCoreTempChanged        -= OnTempReceived;
-            ReactorCore.OnPowerChanged           -= OnPowerReceived;
+            ReactorCore.OnCoreTempChanged -= OnTempReceived;
+            ReactorCore.OnPowerChanged -= OnPowerReceived;
             ReactorCore.OnCoolantPressureChanged -= OnPressureReceived;
-            ReactorCore.OnCoreTempWarning        -= UpdateWarningLight;
-            ReactorCore.OnPowerWarning           -= UpdateWarningLight;
-            ReactorCore.OnPressureWarning        -= UpdateWarningLight;
+            ReactorCore.OnCoreTempWarning -= OnTempWarning;
+            ReactorCore.OnPowerWarning -= OnPowerWarning;
+            ReactorCore.OnPressureWarning -= OnPressureWarning;
         }
 
         private void OnTempReceived(float val)
@@ -129,8 +137,39 @@ namespace ChernobylVR.UI
             if (_type == GaugeType.CoolantPressure) UpdateGauge(val);
         }
 
+        private void OnTempWarning(bool isWarning)
+        {
+            if (_type == GaugeType.CoreTemp) SetWarningState(isWarning);
+        }
+
+        private void OnPowerWarning(bool isWarning)
+        {
+            if (_type == GaugeType.Power) SetWarningState(isWarning);
+        }
+
+        private void OnPressureWarning(bool isWarning)
+        {
+            if (_type == GaugeType.CoolantPressure) SetWarningState(isWarning);
+        }
+
+        private void SetWarningState(bool isWarning)
+        {
+            _isWarningActive = isWarning;
+            if (_warningLight != null && !isWarning)
+            {
+                _warningLight.enabled = false;
+            }
+        }
+
         void Update()
         {
+            if (_warningLight != null && _isWarningActive)
+            {
+                bool pulseOn = Mathf.PingPong(Time.time * 5f, 1f) > 0.35f;
+                _warningLight.enabled = pulseOn;
+                _warningLight.intensity = _baseWarningIntensity;
+            }
+
             if (_needle == null) return;
 
             _currentAngle = Mathf.SmoothDamp(
@@ -141,9 +180,9 @@ namespace ChernobylVR.UI
             Vector3 axisVec = Vector3.forward;
             switch (_axis)
             {
-                case GaugeAxis.Z_OśWskazówkiPionowej: axisVec = Vector3.forward; break; // Z
-                case GaugeAxis.Y_OśWskazówkiPoziomej: axisVec = Vector3.up;      break; // Y
-                case GaugeAxis.X_OśBoczna:            axisVec = Vector3.right;   break; // X
+                case GaugeAxis.Z_OśWskazówkiPionowej: axisVec = Vector3.forward; break;
+                case GaugeAxis.Y_OśWskazówkiPoziomej: axisVec = Vector3.up; break;
+                case GaugeAxis.X_OśBoczna: axisVec = Vector3.right; break;
             }
 
             float angleToApply = _invertAngle ? -_currentAngle : _currentAngle;
@@ -154,12 +193,6 @@ namespace ChernobylVR.UI
         {
             _currentValuePercent = Mathf.Clamp01(normalizedValue) * 100f;
             _targetAngle = Mathf.Lerp(_minAngle, _maxAngle, Mathf.Clamp01(normalizedValue));
-        }
-
-        private void UpdateWarningLight(bool isWarning)
-        {
-            if (_warningLight != null)
-                _warningLight.enabled = isWarning;
         }
     }
 }
