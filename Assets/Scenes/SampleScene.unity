@@ -3081,7 +3081,7 @@ AudioLowPassFilter:
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 0.105866306
+      value: 0.75939065
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -3102,7 +3102,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 3173ed33401464dfbbfa5f2ced830c5e, type: 3}
+  m_Resource: {fileID: 8300000, guid: 7762b0eb09e4945798573b583d46653e, type: 3}
   m_PlayOnAwake: 1
   m_Volume: 1
   m_Pitch: 1
@@ -3211,7 +3211,7 @@ AudioDistortionFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 337880383}
   m_Enabled: 1
-  m_DistortionLevel: 0.5
+  m_DistortionLevel: 0.945
 --- !u!165 &337880388
 AudioHighPassFilter:
   m_ObjectHideFlags: 0
